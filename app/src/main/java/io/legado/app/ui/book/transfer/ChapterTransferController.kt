@@ -15,6 +15,8 @@ import io.legado.app.R
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.help.book.ChapterCopyHistory
+import io.legado.app.help.book.ChapterPromptLibrary
+import io.legado.app.help.book.chapterPromptPrefix
 import io.legado.app.help.book.ChapterFileFormat
 import io.legado.app.help.book.ChapterTextLoader
 import io.legado.app.help.book.ChapterTransferException
@@ -66,13 +68,14 @@ internal class ChapterTransferController(private val activity: ComponentActivity
         onCopied: () -> Unit = {},
     ) {
         if (busy) return
+        val prefix = chapterPromptPrefix(ChapterPromptLibrary(activity).selectedPrompt()?.body)
         job = activity.lifecycleScope.launch {
             val dialog = showProgress()
             val results = linkedMapOf<String, Int>()
             try {
                 val selected = withContext(IO) { chapters() }
                 val text = withContext(IO) {
-                    val buffer = StringBuilder()
+                    val buffer = StringBuilder(prefix)
                     val loader = ChapterTextLoader(activity, book)
                     val ordered = chaptersInSourceOrder(selected, book.getReverseToc())
                     check(ordered.isNotEmpty()) { activity.getString(R.string.chapter_transfer_missing) }
@@ -111,7 +114,7 @@ internal class ChapterTransferController(private val activity: ComponentActivity
                     )
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.export) { _, _ ->
-                        chooseExport(book, chapters, onCounts)
+                        chooseExport(book, chapters, onCounts, prefix)
                     }.show()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -129,13 +132,14 @@ internal class ChapterTransferController(private val activity: ComponentActivity
         book: Book,
         chapters: () -> List<BookChapter>,
         onCounts: (Map<String, Int>) -> Unit = {},
+        prefix: String = "",
     ) {
         if (busy) return
         val formats = ChapterFileFormat.entries
         AlertDialog.Builder(activity)
             .setTitle(R.string.chapter_transfer_export)
             .setItems(arrayOf("TXT", "Markdown")) { _, index ->
-                prepareExport(book, chapters, formats[index], onCounts)
+                prepareExport(book, chapters, formats[index], onCounts, prefix)
             }.show()
     }
 
@@ -173,6 +177,7 @@ internal class ChapterTransferController(private val activity: ComponentActivity
         chapters: () -> List<BookChapter>,
         format: ChapterFileFormat,
         onCounts: (Map<String, Int>) -> Unit,
+        prefix: String,
     ) {
         if (busy) return
         job = activity.lifecycleScope.launch {
@@ -189,6 +194,7 @@ internal class ChapterTransferController(private val activity: ComponentActivity
                     val file = File.createTempFile("chapters-", ".tmp", stagingDir)
                     staged = file
                     file.bufferedWriter(Charsets.UTF_8).use { output ->
+                        output.write(prefix)
                         val loader = ChapterTextLoader(activity, book)
                         ordered.forEachIndexed { index, chapter ->
                             updateProgress(dialog, index, ordered.size)

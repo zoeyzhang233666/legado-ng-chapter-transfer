@@ -158,6 +158,7 @@ internal enum class TocMenuAction(val itemId: Int) {
     ExitChapterSelection(0x7516),
     SelectChapterRange(0x7517),
     CountSelectedChapters(0x7518),
+    CopyPromptLibrary(0x7519),
     ;
 
     companion object {
@@ -552,6 +553,7 @@ private fun TocMoreMenu(
 private fun tocMenuItems(state: TocUiState): List<NgExpandableActionMenuItem> = buildList {
     if (state.transfer.active) {
         val enabled = !state.reversing
+        add(TocMenuAction.CopyPromptLibrary.item(R.string.chapter_prompt_library, R.drawable.ic_copy, enabled = enabled))
         add(TocMenuAction.SelectAllChapters.item(R.string.select_all, R.drawable.ic_select_all, enabled = enabled))
         add(TocMenuAction.InvertChapters.item(R.string.chapter_transfer_invert, R.drawable.ic_select_all, enabled = enabled))
         add(TocMenuAction.SelectChapterRange.item(
@@ -571,6 +573,7 @@ private fun tocMenuItems(state: TocUiState): List<NgExpandableActionMenuItem> = 
         add(TocMenuAction.ExportMarkdown.item(R.string.export_md, R.drawable.ic_code))
     } else {
         if (state.book?.supportsChapterTransfer == true) {
+            add(TocMenuAction.CopyPromptLibrary.item(R.string.chapter_prompt_library, R.drawable.ic_copy))
             add(TocMenuAction.SelectChapters.item(R.string.chapter_transfer_select, R.drawable.ic_select_all, enabled = !state.reversing))
             add(TocMenuAction.ShowUncopied.item(
                 R.string.chapter_transfer_uncopied, R.drawable.ic_bookshelf_manage_filter_settings,

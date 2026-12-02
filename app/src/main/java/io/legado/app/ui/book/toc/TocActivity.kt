@@ -40,6 +40,7 @@ import io.legado.app.ui.about.NetworkLogDialog
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.book.transfer.ChapterTransferController
+import io.legado.app.ui.book.transfer.ChapterPromptDialog
 import io.legado.app.ui.design.theme.NgAppTheme
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.SelectDirectoryContract
@@ -354,6 +355,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
             TocMenuAction.ExportMarkdown -> exportDir.launch(
                 SelectDirectoryContract.Request(requestCode = 2),
             )
+            TocMenuAction.CopyPromptLibrary -> ChapterPromptDialog(this).show()
             TocMenuAction.SelectChapters -> {
                 selection = selection.copy(active = true)
                 refreshChapterCounts()

@@ -3,6 +3,7 @@ name: Test Build
 on:
   push:
     branches:
+      - main
       - release
       - 'beta-*'
   pull_request:
@@ -97,7 +98,7 @@ jobs:
           echo 'build_matrix={"product":["app"],"type":["release"]}' >> $GITHUB_OUTPUT
 
   verify-chapter-transfer:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -117,11 +118,15 @@ jobs:
           --tests io.legado.app.help.book.BookChapterCacheTest
           --tests io.legado.app.ui.book.toc.TocCatalogRowsTest
           --tests io.legado.app.ui.book.read.CatalogChapterMetadataTest
+          --tests io.legado.app.help.book.ChapterPromptLibraryTest
+          --tests io.legado.app.help.config.ReadFloatingToolSettingsTest
+          --tests io.legado.app.ui.book.read.ReadBottomToolbarTest
+          --tests io.legado.app.ui.book.read.DenseCatalogInteractionTest.chapterRowLongClickInvokesSelectionWithoutOpeningChapter
       - name: Build installable debug APK
         run: ./gradlew :app:assembleAppDebug
       - uses: actions/upload-artifact@v7
         with:
-          name: legado.ng.installable-debug
+          name: legado.ng.chapter-transfer-v0.2.0-debug-${{ github.sha }}
           path: app/build/outputs/apk/app/debug/*.apk
           if-no-files-found: error
 

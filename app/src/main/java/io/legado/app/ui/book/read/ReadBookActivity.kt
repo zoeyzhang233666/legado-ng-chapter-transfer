@@ -87,6 +87,7 @@ import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.about.NetworkLogDialog
 import io.legado.app.ui.book.transfer.ChapterTransferController
+import io.legado.app.ui.book.transfer.ChapterPromptDialog
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.character.BookCharacterActivity
 import io.legado.app.ui.book.character.BookCharacterDetailActivity
@@ -654,7 +655,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 //                    }
 
                     R.id.menu_reverse_content -> item.isVisible = onLine
-                    R.id.menu_copy_chapter_text -> item.isVisible = book.supportsChapterTransfer
+                    R.id.menu_copy_chapter_text, R.id.menu_chapter_prompt_library -> item.isVisible = book.supportsChapterTransfer
                 }
             }
         }
@@ -688,6 +689,10 @@ class ReadBookActivity : BaseReadBookActivity(),
             R.id.menu_add_bookmark -> addBookmark()
             R.id.menu_copy_chapter_text -> {
                 copyCurrentChapter()
+                return true
+            }
+            R.id.menu_chapter_prompt_library -> {
+                showChapterPromptLibrary()
                 return true
             }
             R.id.menu_edit_content -> showDialogFragment(ContentEditDialog())
@@ -2650,6 +2655,10 @@ class ReadBookActivity : BaseReadBookActivity(),
     /**
      * 朗读按钮
      */
+    override fun showChapterPromptLibrary() {
+        ChapterPromptDialog(this).show()
+    }
+
     override fun copyCurrentChapter() {
         val book = ReadBook.book?.copy() ?: return
         if (!book.supportsChapterTransfer) return

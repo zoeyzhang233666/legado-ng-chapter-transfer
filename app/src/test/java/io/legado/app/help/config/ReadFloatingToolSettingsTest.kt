@@ -33,7 +33,11 @@ class ReadFloatingToolSettingsTest {
             val optionalKeys = optional.map { it.key }.toSet()
             assertEquals(ReadFloatingTool.entries.filter { it.enabledByDefault }, ReadFloatingToolSettings.visibleTools())
             assertEquals(optionalKeys, ReadFloatingToolSettings.disabledKeys())
-            // Existing configurations with only the original disabled keys must not enable new tools.
+            // The new copy shortcut is enabled by default and migrates old stored orders.
+            preferences.edit().putString(orderKey, "brightness,search,replace,theme,ai").commit()
+            assertEquals(ReadFloatingTool.COPY_CHAPTER, ReadFloatingToolSettings.order().first())
+            assertTrue(ReadFloatingTool.COPY_CHAPTER in ReadFloatingToolSettings.visibleTools())
+            // Other optional tools still require explicit opt-in.
             preferences.edit().putString(disabledKey, ReadFloatingTool.SEARCH.key).commit()
             assertEquals(optionalKeys + ReadFloatingTool.SEARCH.key, ReadFloatingToolSettings.disabledKeys())
 

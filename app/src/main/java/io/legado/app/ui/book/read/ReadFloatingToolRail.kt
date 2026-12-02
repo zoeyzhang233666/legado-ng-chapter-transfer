@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -118,6 +120,7 @@ internal fun ReadFloatingToolRail(
     onChineseModeSelected: (Int) -> Unit,
     onToggleDockSide: () -> Unit,
     onCopyChapter: () -> Unit = {},
+    onCopyChapterLongClick: (() -> Unit)? = null,
 ) {
     ToolRail(
         dockRight = dockSide.isRight,
@@ -132,6 +135,7 @@ internal fun ReadFloatingToolRail(
         onAutoPage = onAutoPage,
         onToggleDockSide = onToggleDockSide,
         onCopyChapter = onCopyChapter,
+        onCopyChapterLongClick = onCopyChapterLongClick,
         panelContent = { panel ->
             when (panel) {
                 ReadFloatingToolExpansion.BRIGHTNESS -> BrightnessPanel(
@@ -185,6 +189,7 @@ private fun ToolRail(
     onAutoPage: () -> Unit,
     onToggleDockSide: () -> Unit,
     onCopyChapter: () -> Unit,
+    onCopyChapterLongClick: (() -> Unit)?,
     panelContent: @Composable (ReadFloatingToolExpansion) -> Unit,
 ) {
     NgGlassSurface(
@@ -220,6 +225,7 @@ private fun ToolRail(
                         iconRes = tool.iconRes,
                         labelRes = tool.railDescriptionRes,
                         onClick = onCopyChapter,
+                        onLongClick = onCopyChapterLongClick,
                     )
                     ReadFloatingTool.REPLACE -> ToolButton(
                         iconRes = tool.iconRes,
@@ -300,6 +306,7 @@ private fun ToolRail(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ToolButton(
     @DrawableRes iconRes: Int,
@@ -310,6 +317,7 @@ private fun ToolButton(
     expanded: Boolean = false,
     dockRight: Boolean = false,
     onDismiss: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
     popupContent: (@Composable () -> Unit)? = null,
 ) {
     val contentColor = if (selected) {
@@ -326,7 +334,9 @@ private fun ToolButton(
         modifier = Modifier
             .width(44.dp)
             .height(FloatingToolButtonHeight)
-            .clickable(onClick = onClick),
+            .then(if (onLongClick == null) Modifier.clickable(onClick = onClick)
+                else Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick,
+                    onLongClickLabel = stringResource(R.string.chapter_prompt_long_press))),
         contentAlignment = Alignment.Center
     ) {
         Box(
