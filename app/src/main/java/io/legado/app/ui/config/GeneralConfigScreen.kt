@@ -46,7 +46,7 @@ import io.legado.app.ui.design.theme.NgTheme
 internal data class GeneralConfigScreenState(
     val language: String = "auto",
     val replaceEnableDefault: Boolean = true,
-    val showAddToShelfAlert: Boolean = true,
+    val showAddToShelfAlert: Boolean = false,
     val updateToVariant: String = "default_version",
     val autoUpdateVariant: Boolean = true,
     val showMangaUi: Boolean = true,

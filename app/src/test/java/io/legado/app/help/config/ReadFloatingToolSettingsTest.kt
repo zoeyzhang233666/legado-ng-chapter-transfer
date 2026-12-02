@@ -38,15 +38,15 @@ class ReadFloatingToolSettingsTest {
             assertEquals(optionalKeys + ReadFloatingTool.SEARCH.key, ReadFloatingToolSettings.disabledKeys())
 
             val reordered = listOf(ReadFloatingTool.AI, ReadFloatingTool.THEME, ReadFloatingTool.REPLACE,
-                ReadFloatingTool.SEARCH, ReadFloatingTool.BRIGHTNESS)
+                ReadFloatingTool.SEARCH, ReadFloatingTool.BRIGHTNESS, ReadFloatingTool.COPY_CHAPTER)
             ReadFloatingToolSettings.saveOrder(reordered)
             ReadFloatingToolSettings.setDisabledKeys(optionalKeys + setOf(ReadFloatingTool.THEME.key, ReadFloatingTool.SEARCH.key))
             assertEquals(reordered + optional, ReadFloatingToolSettings.order())
-            assertEquals(listOf(ReadFloatingTool.AI, ReadFloatingTool.REPLACE, ReadFloatingTool.BRIGHTNESS),
+            assertEquals(listOf(ReadFloatingTool.AI, ReadFloatingTool.REPLACE, ReadFloatingTool.BRIGHTNESS, ReadFloatingTool.COPY_CHAPTER),
                 ReadFloatingToolSettings.visibleTools())
 
             ReadFloatingToolSettings.setDisabledKeys(ReadFloatingToolSettings.disabledKeys() - ReadFloatingTool.READ_ALOUD.key)
-            assertEquals(listOf(ReadFloatingTool.AI, ReadFloatingTool.REPLACE, ReadFloatingTool.BRIGHTNESS, ReadFloatingTool.READ_ALOUD),
+            assertEquals(listOf(ReadFloatingTool.AI, ReadFloatingTool.REPLACE, ReadFloatingTool.BRIGHTNESS, ReadFloatingTool.COPY_CHAPTER, ReadFloatingTool.READ_ALOUD),
                 ReadFloatingToolSettings.visibleTools())
             assertTrue(ReadFloatingTool.PAGE_ANIM.key in ReadFloatingToolSettings.disabledKeys())
             ReadFloatingToolSettings.setDisabledKeys(emptySet())

@@ -116,7 +116,8 @@ internal fun ReadFloatingToolRail(
     onAutoPage: () -> Unit,
     onPageAnimSelected: (Int) -> Unit,
     onChineseModeSelected: (Int) -> Unit,
-    onToggleDockSide: () -> Unit
+    onToggleDockSide: () -> Unit,
+    onCopyChapter: () -> Unit = {},
 ) {
     ToolRail(
         dockRight = dockSide.isRight,
@@ -130,6 +131,7 @@ internal fun ReadFloatingToolRail(
         onReadAloud = onReadAloud,
         onAutoPage = onAutoPage,
         onToggleDockSide = onToggleDockSide,
+        onCopyChapter = onCopyChapter,
         panelContent = { panel ->
             when (panel) {
                 ReadFloatingToolExpansion.BRIGHTNESS -> BrightnessPanel(
@@ -182,6 +184,7 @@ private fun ToolRail(
     onReadAloud: () -> Unit,
     onAutoPage: () -> Unit,
     onToggleDockSide: () -> Unit,
+    onCopyChapter: () -> Unit,
     panelContent: @Composable (ReadFloatingToolExpansion) -> Unit,
 ) {
     NgGlassSurface(
@@ -212,6 +215,11 @@ private fun ToolRail(
                         labelRes = tool.railDescriptionRes,
                         iconSize = 20.dp,
                         onClick = onSearch,
+                    )
+                    ReadFloatingTool.COPY_CHAPTER -> ToolButton(
+                        iconRes = tool.iconRes,
+                        labelRes = tool.railDescriptionRes,
+                        onClick = onCopyChapter,
                     )
                     ReadFloatingTool.REPLACE -> ToolButton(
                         iconRes = tool.iconRes,

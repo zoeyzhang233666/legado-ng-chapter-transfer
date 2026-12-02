@@ -369,6 +369,10 @@ class ReadMenu @JvmOverloads constructor(
                         floatingToolExpansion = null
                         runMenuOut { callBack.openSearchDrawer(null) }
                     },
+                    onCopyChapter = {
+                        floatingToolExpansion = null
+                        callBack.copyCurrentChapter()
+                    },
                     onReplace = {
                         floatingToolExpansion = null
                         callBack.openReplaceRule()
@@ -813,6 +817,7 @@ class ReadMenu @JvmOverloads constructor(
         llReadCharacters.setOnClickListener {
             runMenuOut { callBack.showCharacterSettings() }
         }
+        llCopyChapter.setOnClickListener { callBack.copyCurrentChapter() }
         llReadAi.setOnClickListener {
             runMenuOut { callBack.showAiFeatureSettings() }
         }
@@ -980,6 +985,7 @@ class ReadMenu @JvmOverloads constructor(
         fun upSystemUiVisibility()
         fun onReadThemeChanged()
         fun onClickReadAloud()
+        fun copyCurrentChapter()
         fun onSidePageAnimSelected(pageAnim: Int)
         fun showLogin()
         fun payAction()
@@ -1010,6 +1016,7 @@ private val ViewReadMenuBinding.bottomToolButtons
     get() = ReadBottomTool.entries.associateWith { tool ->
         when (tool) {
             ReadBottomTool.CATALOG -> llCatalog
+            ReadBottomTool.COPY_CHAPTER -> llCopyChapter
             ReadBottomTool.READ_ALOUD -> llReadAloud
             ReadBottomTool.INTERFACE -> llFont
             ReadBottomTool.MORE -> llSetting

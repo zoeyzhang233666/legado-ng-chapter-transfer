@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="chapter_transfer_copy_short">Copy chapter</string>
     <string name="chapter_transfer_copy">Copy full chapter</string>
     <string name="chapter_transfer_copy_selected">Copy selected</string>
     <string name="chapter_transfer_export">Export chapters</string>

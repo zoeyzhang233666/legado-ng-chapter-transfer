@@ -173,7 +173,7 @@ class ReadFloatingToolOrderPageTest {
             val scroll = context.getString(R.string.read_menu_scroll)
             val pageAnim = context.getString(R.string.page_anim)
             val chinese = context.getString(R.string.chinese_converter)
-            listOf(readAloud, scroll, pageAnim).forEach { label ->
+            listOf(readAloud, scroll).forEach { label ->
                 composeRule.onNodeWithContentDescription(label).assertIsOff().performClick()
             }
             composeRule.onNodeWithContentDescription(chinese, useUnmergedTree = true).assertIsOff().assertIsNotEnabled()

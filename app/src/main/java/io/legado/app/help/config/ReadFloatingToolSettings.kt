@@ -20,6 +20,7 @@ internal enum class ReadFloatingTool(
 ) {
     BRIGHTNESS("brightness", R.drawable.ic_daytime, R.string.brightness),
     SEARCH("search", R.drawable.ic_search, R.string.search_content),
+    COPY_CHAPTER("copy_chapter", R.drawable.ic_copy, R.string.chapter_transfer_copy_short),
     REPLACE("replace", R.drawable.ic_cfg_replace, R.string.replace_rule_title),
     THEME("theme", R.drawable.ic_brightness, R.string.read_floating_side_tool_theme, R.string.dark_theme),
     AI("ai", R.drawable.ic_ai, R.string.ai_actions, iconSizeDp = 18),
@@ -36,7 +37,10 @@ internal object ReadFloatingToolSettings {
     fun order(): List<ReadFloatingTool> {
         val saved = appCtx.getPrefString(PreferKey.readFloatingToolOrder).orEmpty().split(',')
             .mapNotNull { key -> ReadFloatingTool.entries.find { it.key == key } }
-        return (saved + ReadFloatingTool.entries).distinct()
+        val migrated = if (saved.isNotEmpty() && ReadFloatingTool.COPY_CHAPTER !in saved) {
+            listOf(ReadFloatingTool.COPY_CHAPTER) + saved
+        } else saved
+        return (migrated + ReadFloatingTool.entries).distinct()
     }
 
     fun disabledKeys(): Set<String> {
