@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.legado.app.R
@@ -35,6 +37,44 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi", application = InterfaceFontTestApplication::class)
 class ReadFloatingToolRailInteractionTest {
     @get:Rule val composeRule = createComposeRule()
+
+    @Test
+    fun copyShortcutWorksOnBothSidesAndLongPressOpensPromptLibrary() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var dock by mutableStateOf(ReadFloatingToolDock.LEFT)
+        var copies = 0
+        var libraries = 0
+        val snapshot = NgThemeResolver.resolve(NgLegacyThemeInput(
+            primaryColor = 0xFFFFF1E8.toInt(), accentColor = 0xFF008577.toInt(),
+            backgroundColor = 0xFFFFF9F5.toInt(), bottomBackground = 0xFFFFF1E8.toInt(),
+            errorColor = 0xFFB3261E.toInt(), isDark = false, isEInk = false,
+        ))
+        composeRule.setContent {
+            NgAppTheme(snapshot = snapshot, updateSystemBars = false) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    ReadFloatingToolRail(
+                        dockSide = dock, tools = listOf(ReadFloatingTool.COPY_CHAPTER), expansion = null,
+                        brightness = 128, brightnessAutomatic = false, nightMode = false,
+                        themeMode = ReadThemeMode.FOLLOW_SYSTEM, onExpansionChange = {},
+                        autoPage = false, pageAnim = 0, chineseMode = 0,
+                        onBrightnessChange = {}, onBrightnessChangeFinished = {}, onToggleBrightnessAutomatic = {},
+                        onSearch = {}, onReplace = {}, onThemeModeSelected = {}, onAiPurify = {},
+                        onAiCharacterCards = {}, onToggleDockSide = { dock = dock.toggled() },
+                        onAiSettings = {}, onReadAloud = {}, onAutoPage = {},
+                        onPageAnimSelected = {}, onChineseModeSelected = {},
+                        onCopyChapter = { copies++ }, onCopyChapterLongClick = { libraries++ },
+                    )
+                }
+            }
+        }
+        val copy = composeRule.onNodeWithContentDescription(context.getString(R.string.chapter_transfer_copy_short))
+        copy.performClick()
+        copy.performSemanticsAction(SemanticsActions.OnLongClick)
+        composeRule.runOnIdle { assertEquals(1, copies); assertEquals(1, libraries) }
+        composeRule.onNodeWithContentDescription(context.getString(R.string.adjust_pos)).performClick()
+        copy.performClick()
+        composeRule.runOnIdle { assertEquals(ReadFloatingToolDock.RIGHT, dock); assertEquals(2, copies) }
+    }
 
     @Test
     fun reorderedToolsKeepTheirActionsAndFixedDockButton() {

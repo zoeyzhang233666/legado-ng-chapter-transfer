@@ -122,6 +122,9 @@ jobs:
           --tests io.legado.app.help.config.ReadFloatingToolSettingsTest
           --tests io.legado.app.ui.book.read.ReadBottomToolbarTest
           --tests io.legado.app.ui.book.read.DenseCatalogInteractionTest.chapterRowLongClickInvokesSelectionWithoutOpeningChapter
+          --tests io.legado.app.ui.book.read.ReadFloatingToolRailInteractionTest.copyShortcutWorksOnBothSidesAndLongPressOpensPromptLibrary
+          --tests io.legado.app.ui.book.read.config.ReadMoreConfigScreenTest.bottomToolbarSettingsExposeCopyChapter
+          --tests io.legado.app.ui.book.read.config.ReadFloatingToolOrderPageTest.sideToolbarSettingsExposeCopyChapter
       - name: Build installable debug APK
         run: ./gradlew :app:assembleAppDebug
       - uses: actions/upload-artifact@v7

@@ -40,6 +40,28 @@ class ReadFloatingToolOrderPageTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
+    fun sideToolbarSettingsExposeCopyChapter() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = context.defaultSharedPreferences
+        val key = PreferKey.readFloatingToolOrder
+        val original = preferences.getString(key, null)
+        try {
+            preferences.edit().putString(key, "brightness,search,replace,theme,ai").commit()
+            composeRule.setContent {
+                NgAppTheme(snapshot = testTheme(), updateSystemBars = false) {
+                    ReadFloatingToolOrderPage(
+                        showToolbar = true, onShowToolbarChange = {},
+                        onBack = {}, onChanged = {}, maxEnabled = { 8 },
+                    )
+                }
+            }
+            composeRule.onNodeWithText(context.getString(R.string.chapter_transfer_copy_short)).assertExists()
+        } finally {
+            preferences.edit().putString(key, original).commit()
+        }
+    }
+
+    @Test
     fun dragAndSwitchPersistImmediatelyAndSurviveReturning() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.defaultSharedPreferences
