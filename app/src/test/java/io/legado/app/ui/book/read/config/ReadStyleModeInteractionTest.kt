@@ -254,6 +254,7 @@ class ReadStyleModeInteractionTest {
         onSelectBackground = { _, _ -> }, onPickFloatingColor = {},
         onFloatingColorChanged = {}, onRestoreFloatingOriginal = {}, onFloatingTransparencyChanged = {},
         onFloatingPrimaryStrengthChanged = {}, onFloatingColorStyleChanged = {},
+        onFloatingLiquidGlassChanged = {},
         onFloatingAppearanceChangeFinished = {}, onFullLineUnderlineEnabledChanged = {},
         onFullLineUnderlineDashedChanged = {}, onFullLineUnderlineColorChanged = {},
         onFullLineUnderlineWidthChanged = {}, onFullLineUnderlineOffsetChanged = {},

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
@@ -35,6 +36,7 @@ class VariableEditorContentTest {
         verifyMultilineInput(VariableEditorContentVariant.DRAWER)
     }
 
+    @OptIn(ExperimentalTestApi::class)
     private fun verifyMultilineInput(variant: VariableEditorContentVariant) {
         var value by mutableStateOf("")
         val snapshot = NgThemeResolver.resolve(NgLegacyThemeInput(

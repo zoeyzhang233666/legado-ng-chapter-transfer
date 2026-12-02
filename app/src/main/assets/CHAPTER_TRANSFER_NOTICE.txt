@@ -1,0 +1,5 @@
+This modified build of Legado NG adds full chapter copying and file export.
+Modification date: 2026-12-02.
+Upstream: https://github.com/joestar817/legado_NG
+Base revision: 53a8aa68740d5078a812e29f34019584d61b6b49
+The original copyright and license notices are retained. See LICENSE.md for the GNU GPL version 3.

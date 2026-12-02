@@ -184,7 +184,11 @@ object LocalBook {
         return list
     }
 
-    fun getContent(book: Book, chapter: BookChapter): String? {
+    fun getContent(
+        book: Book,
+        chapter: BookChapter,
+        preserveOriginal: Boolean = false,
+    ): String? {
         var content = try {
             when {
                 book.isEpub -> {
@@ -204,10 +208,11 @@ object LocalBook {
                 }
 
                 else -> {
-                    TextFile.getContent(book, chapter)
+                    TextFile.getContent(book, chapter, preserveOriginal)
                 }
             }
         } catch (e: Exception) {
+            if (preserveOriginal) throw e
             e.printOnDebug()
             AppLog.put("获取本地书籍内容失败\n${e.localizedMessage}", e)
             "获取本地书籍内容失败\n${e.localizedMessage}"

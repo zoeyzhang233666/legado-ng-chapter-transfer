@@ -47,6 +47,7 @@ import io.legado.app.help.ai.AiPurifyResult
 import io.legado.app.help.ai.AiPurifyRuleCandidate as AiPurifyGeneratedRule
 import io.legado.app.help.ai.AiPurifyRuleGenerateResult
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.supportsChapterTransfer
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.ReaderSceneDraft
 import io.legado.app.help.book.ReaderSceneIllustrations
@@ -85,6 +86,7 @@ import io.legado.app.receiver.TimeBatteryReceiver
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.about.NetworkLogDialog
+import io.legado.app.ui.book.transfer.ChapterTransferController
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.character.BookCharacterActivity
 import io.legado.app.ui.book.character.BookCharacterDetailActivity
@@ -325,9 +327,12 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
+    private val chapterTransfer = ChapterTransferController(this)
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
+        chapterTransfer.restore()
         binding.cursorLeft.setOnTouchListener(this)
         binding.cursorRight.setOnTouchListener(this)
         window.setBackgroundDrawable(null)
@@ -649,6 +654,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 //                    }
 
                     R.id.menu_reverse_content -> item.isVisible = onLine
+                    R.id.menu_copy_chapter_text -> item.isVisible = book.supportsChapterTransfer
                 }
             }
         }
@@ -680,6 +686,14 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             R.id.menu_download -> showDownloadDialog()
             R.id.menu_add_bookmark -> addBookmark()
+            R.id.menu_copy_chapter_text -> {
+                val book = ReadBook.book?.copy() ?: return true
+                val index = ReadBook.durChapterIndex
+                chapterTransfer.copy(book, chapters = {
+                    listOfNotNull(appDb.bookChapterDao.getChapter(book.bookUrl, index))
+                })
+                return true
+            }
             R.id.menu_edit_content -> showDialogFragment(ContentEditDialog())
             R.id.menu_update_toc -> ReadBook.book?.let {
                 if (it.isEpub) {

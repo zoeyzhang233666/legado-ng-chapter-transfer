@@ -3,6 +3,7 @@ package io.legado.app.ui.book.toc
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +20,14 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.Bookmark
 import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.ChapterCopyHistory
+import io.legado.app.help.book.ChapterTextLoader
+import io.legado.app.help.book.ChapterTransferException
+import io.legado.app.help.book.chapterRange
+import io.legado.app.help.book.chaptersInSourceOrder
+import io.legado.app.help.book.getRemoteUrl
+import io.legado.app.help.book.isLocal
+import io.legado.app.help.book.supportsChapterTransfer
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isLocalTxt
@@ -30,16 +39,20 @@ import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.about.NetworkLogDialog
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
+import io.legado.app.ui.book.transfer.ChapterTransferController
 import io.legado.app.ui.design.theme.NgAppTheme
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.SelectDirectoryContract
 import io.legado.app.utils.longToastOnUi
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.Default
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
@@ -61,6 +74,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
     override val viewModel by viewModels<TocViewModel>()
     override val bindNgToolbarMenu: Boolean = false
 
+    private val chapterTransfer = ChapterTransferController(this)
     private val waitDialog by lazy { WaitDialog(this) }
     private val exportDir = registerForActivityResult(SelectDirectoryContract()) {
         it.uri?.let { uri ->
@@ -81,8 +95,16 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
     private var displayTitleJob: Job? = null
     private var bookmarkJob: Job? = null
     private var cacheJob: Job? = null
+    private var countJob: Job? = null
+    private var visibleChapterUrls = emptyList<String>()
+    private val uncountable = hashSetOf<String>()
+
+    private var selection
+        get() = viewModel.transferState
+        set(value) { viewModel.transferState = value }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
+        chapterTransfer.restore()
         initContent()
         viewModel.bookData.observe(this, ::onBookChanged)
         intent.getStringExtra("bookUrl")?.let(viewModel::initBook)
@@ -94,13 +116,21 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
         )
         binding.composeView.setContent {
             NgAppTheme {
-                TocScreen(state = uiState.copy(reversing = viewModel.isReversing), onEvent = ::handleUiEvent)
+                TocScreen(
+                    state = uiState.copy(reversing = viewModel.isReversing, transfer = selection),
+                    onEvent = ::handleUiEvent,
+                )
             }
         }
     }
 
     private fun onBookChanged(book: Book) {
         uiState = uiState.withBookSnapshot(book)
+        selection = selection.copy(counts = emptyMap())
+        countJob?.cancel()
+        fullChapterList = emptyList()
+        uncountable.clear()
+        loadCopyHistory(book)
         loadCachedFiles(book)
         if (viewModel.chapterOrderChanged) {
             setResult(RESULT_OK, Intent().apply {
@@ -120,7 +150,18 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
 
     private fun handleUiEvent(event: TocUiEvent) {
         when (event) {
-            TocUiEvent.Back -> onBackPressedDispatcher.onBackPressed()
+            TocUiEvent.Back -> if (selection.active) endChapterSelection()
+                else onBackPressedDispatcher.onBackPressed()
+            TocUiEvent.CopySelected -> withSelectedChapters { book, chapters ->
+                copyChapters(book, chapters)
+            }
+            TocUiEvent.ExportSelected -> withSelectedChapters { book, chapters ->
+                chapterTransfer.chooseExport(book, { chapters }, ::updateChapterCounts)
+            }
+            is TocUiEvent.VisibleChapters -> {
+                visibleChapterUrls = event.urls
+                refreshChapterCounts()
+            }
             TocUiEvent.ToggleSort -> uiState = uiState.copy(catalogDescending = !uiState.catalogDescending)
             is TocUiEvent.TabChange -> changeTab(event.tab)
             is TocUiEvent.SearchExpandedChange -> {
@@ -132,8 +173,9 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
             }
             is TocUiEvent.QueryChange -> changeQuery(event.query)
             is TocUiEvent.Menu -> handleMenuAction(event.action)
-            is TocUiEvent.ChapterClick -> openChapter(event.chapter)
-            is TocUiEvent.ChapterLongClick -> longToastOnUi(event.title)
+            is TocUiEvent.ChapterClick -> if (selection.active) selectChapter(event.chapter)
+                else openChapter(event.chapter)
+            is TocUiEvent.ChapterLongClick -> showChapterActions(event.item)
             is TocUiEvent.BookmarkClick -> openBookmark(event.bookmark)
             is TocUiEvent.BookmarkLongClick -> showDialogFragment(
                 BookmarkDialog(event.bookmark, event.position),
@@ -145,6 +187,8 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
         if (uiState.selectedTab == tab) return
         uiState = uiState.copy(selectedTab = tab)
         if (tab == TOC_TAB_BOOKMARKS) {
+            endChapterSelection()
+            countJob?.cancel()
             chapterJob?.cancel()
             displayTitleJob?.cancel()
             observeBookmarks()
@@ -175,16 +219,27 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
         chapterJob = lifecycleScope.launch {
             val chapters = viewModel.loadChapters(query)
             if (uiState.query != query || uiState.selectedTab != TOC_TAB_CHAPTERS) return@launch
-            if (query.isBlank()) fullChapterList = chapters
+            val catalog = when {
+                query.isBlank() -> chapters
+                fullChapterList.isNotEmpty() -> fullChapterList
+                else -> viewModel.loadChapters(null)
+            }
+            if (uiState.query != query || uiState.selectedTab != TOC_TAB_CHAPTERS) return@launch
+            fullChapterList = catalog
+            val selectedUrls = if (selection.active) {
+                fullChapterList.asSequence().map(BookChapter::url).filter { it in selection.selected }.toSet()
+            } else emptySet()
             val scrollIndex = chapters.indexOfLast { it.index < book.durChapterIndex }
                 .coerceAtLeast(0)
             uiState = uiState.copy(
                 chapters = chapters.map(::TocChapterUiItem),
-                totalChapterCount = if (query.isBlank()) chapters.size else uiState.totalChapterCount,
+                totalChapterCount = fullChapterList.size,
                 chapterScrollIndex = scrollIndex,
                 chapterScrollToken = uiState.chapterScrollToken + 1,
             )
+            selection = selection.copy(selected = selectedUrls)
             updateDisplayTitles(book, query, chapters)
+            refreshChapterCounts()
         }
     }
 
@@ -263,6 +318,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
             }
             if (viewModel.bookData.value?.bookUrl == book.bookUrl) {
                 uiState = uiState.copy(cachedFileNames = cacheFiles)
+                refreshChapterCounts()
             }
         }
     }
@@ -284,6 +340,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
             TocMenuAction.LoadWordCount -> {
                 AppConfig.tocCountWords = !AppConfig.tocCountWords
                 uiState = uiState.copy(loadWordCount = AppConfig.tocCountWords)
+                refreshChapterCounts()
             }
             TocMenuAction.ExportBookmark -> exportDir.launch(
                 SelectDirectoryContract.Request(requestCode = 1),
@@ -291,6 +348,25 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
             TocMenuAction.ExportMarkdown -> exportDir.launch(
                 SelectDirectoryContract.Request(requestCode = 2),
             )
+            TocMenuAction.SelectChapters -> {
+                selection = selection.copy(active = true)
+                refreshChapterCounts()
+            }
+            TocMenuAction.SelectAllChapters -> setChapterSelection(selection.selected + selectableChapterUrls())
+            TocMenuAction.InvertChapters -> {
+                val candidates = selectableChapterUrls()
+                setChapterSelection((selection.selected - candidates) + (candidates - selection.selected))
+            }
+            TocMenuAction.ClearChapters -> setChapterSelection(emptySet())
+            TocMenuAction.ExitChapterSelection -> endChapterSelection()
+            TocMenuAction.SelectChapterRange -> {
+                selection = selection.copy(choosingRange = !selection.choosingRange, rangeStart = null)
+            }
+            TocMenuAction.ShowUncopied -> selection = selection.copy(uncopiedOnly = !selection.uncopiedOnly)
+            TocMenuAction.ResetChapterHistory -> resetChapterHistory()
+            TocMenuAction.CountSelectedChapters -> withSelectedChapters { book, chapters ->
+                chapterTransfer.count(book, chapters.filter { it.url !in selection.counts }, ::updateChapterCounts)
+            }
             TocMenuAction.Log -> showDialogFragment<AppLogDialog>()
             TocMenuAction.NetworkLog -> showDialogFragment<NetworkLogDialog>()
         }
@@ -325,6 +401,139 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
                     ReadBook.upMsg(null)
                 } else {
                     ReadBook.upMsg("LoadTocError:${it.localizedMessage}")
+                }
+            }
+        }
+    }
+
+    private fun showChapterActions(item: TocChapterUiItem) {
+        if (viewModel.isReversing) return
+        val book = uiState.book ?: return
+        if (!book.supportsChapterTransfer) {
+            longToastOnUi(item.displayTitle)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(item.displayTitle)
+            .setItems(
+                arrayOf(getString(R.string.chapter_transfer_copy), getString(R.string.chapter_transfer_select)),
+            ) { _, action ->
+                when (action) {
+                    0 -> copyChapters(book, listOf(item.chapter))
+                    1 -> {
+                        selection = selection.copy(active = true)
+                        setChapterSelection(selection.selected + item.chapter.url)
+                    }
+                }
+            }.show()
+    }
+
+    private fun copyChapters(book: Book, chapters: List<BookChapter>) {
+        chapterTransfer.copy(book, { chapters }, ::updateChapterCounts) { loadCopyHistory(book) }
+    }
+
+    private fun loadCopyHistory(book: Book) {
+        if (!book.supportsChapterTransfer) return
+        lifecycleScope.launch {
+            val copied = withContext(IO) { ChapterCopyHistory.get(this@TocActivity, book.bookUrl) }
+            if (uiState.book?.bookUrl == book.bookUrl) {
+                selection = selection.copy(copied = copied)
+            }
+        }
+    }
+
+    private fun resetChapterHistory() {
+        val book = uiState.book ?: return
+        AlertDialog.Builder(this)
+            .setMessage(R.string.chapter_transfer_reset_question)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                lifecycleScope.launch {
+                    val reset = withContext(IO) { ChapterCopyHistory.reset(this@TocActivity, book.bookUrl) }
+                    if (reset) loadCopyHistory(book)
+                    else toastOnUi(R.string.chapter_transfer_failed)
+                }
+            }.show()
+    }
+
+    private fun withSelectedChapters(action: (Book, List<BookChapter>) -> Unit) {
+        val book = uiState.book ?: return
+        if (viewModel.isReversing || selection.selected.isEmpty()) return
+        val chapters = fullChapterList.filter { it.url in selection.selected }
+        if (chapters.size != selection.selected.size) {
+            toastOnUi(R.string.chapter_transfer_missing)
+            return
+        }
+        action(book, chapters)
+    }
+
+    private fun selectableChapterUrls(): Set<String> =
+        uiState.chapters.asSequence().map { it.chapter.url }
+            .filter { !selection.uncopiedOnly || it !in selection.copied }
+            .toSet()
+
+    private fun setChapterSelection(urls: Set<String>) {
+        selection = selection.copy(selected = urls, choosingRange = false, rangeStart = null)
+        refreshChapterCounts()
+    }
+
+    private fun endChapterSelection() {
+        if (!selection.active) return
+        selection = selection.copy(active = false)
+        setChapterSelection(emptySet())
+    }
+
+    private fun selectChapter(chapter: BookChapter) {
+        if (viewModel.isReversing) return
+        val start = selection.rangeStart
+        when {
+            !selection.choosingRange ->
+                setChapterSelection(if (chapter.url in selection.selected) selection.selected - chapter.url
+                    else selection.selected + chapter.url)
+            start == null -> selection = selection.copy(rangeStart = chapter.url)
+            else -> {
+                val first = fullChapterList.firstOrNull { it.url == start } ?: return
+                setChapterSelection(selection.selected + chapterRange(fullChapterList, first, chapter))
+            }
+        }
+    }
+
+    private fun updateChapterCounts(counts: Map<String, Int>) {
+        if (counts.isEmpty()) return
+        selection = selection.copy(counts = selection.counts + counts)
+    }
+
+    private fun refreshChapterCounts() {
+        val book = uiState.book ?: return
+        countJob?.cancel()
+        if (!book.supportsChapterTransfer || uiState.selectedTab != TOC_TAB_CHAPTERS ||
+            (!uiState.loadWordCount && !selection.active)
+        ) return
+        val targetUrls = (visibleChapterUrls + selection.selected).toSet() - selection.counts.keys - uncountable
+        if (targetUrls.isEmpty()) return
+        val knownFiles = uiState.cachedFileNames
+        val targets = fullChapterList.filter { it.url in targetUrls }
+        countJob = lifecycleScope.launch(IO) {
+            val loader = ChapterTextLoader(this@TocActivity, book)
+            val results = mutableMapOf<String, Int>()
+            val failed = mutableSetOf<String>()
+            val localFile = book.isLocal && book.getRemoteUrl() == null
+            val ordered = chaptersInSourceOrder(targets, book.getReverseToc())
+                .filter { localFile || it.getFileName() in knownFiles }
+            ordered.forEachIndexed { index, chapter ->
+                ensureActive()
+                try {
+                    loader.load(chapter, allowNetwork = false)?.let { results[chapter.url] = it.wordCount }
+                } catch (_: ChapterTransferException) {
+                    failed += chapter.url
+                }
+                if ((index + 1) % 64 == 0 || index == ordered.lastIndex) {
+                    withContext(Main) {
+                        updateChapterCounts(results.filterKeys { it !in selection.counts })
+                        uncountable.addAll(failed)
+                    }
+                    results.clear()
+                    failed.clear()
                 }
             }
         }
@@ -394,6 +603,8 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
                 uiState = uiState.copy(
                     cachedFileNames = uiState.cachedFileNames + chapter.getFileName(),
                 )
+                uncountable.remove(chapter.url)
+                if (chapter.url in visibleChapterUrls || chapter.url in selection.selected) refreshChapterCounts()
             }
         }
     }

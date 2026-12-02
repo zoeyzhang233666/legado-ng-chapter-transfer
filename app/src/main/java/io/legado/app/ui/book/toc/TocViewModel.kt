@@ -34,6 +34,7 @@ class TocViewModel(application: Application) : BaseViewModel(application) {
     var bookData = MutableLiveData<Book>()
     var isReversing by mutableStateOf(false)
         private set
+    internal var transferState by mutableStateOf(TocChapterTransferState())
     var chapterOrderChanged = false
         private set
 

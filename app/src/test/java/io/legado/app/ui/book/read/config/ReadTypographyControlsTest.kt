@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -71,6 +72,7 @@ class ReadTypographyControlsTest {
         composeRule.runOnIdle { assertEquals(ReadBodyPadding(200, 6, 100, 15), padding) }
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun arrowsAndTypedValuesUpdateTheirOwnSettings() {
         var size by mutableIntStateOf(18)

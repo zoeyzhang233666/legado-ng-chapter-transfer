@@ -181,12 +181,28 @@ android {
     }
 }
 
+// Android's unit test compiler uses the Android boot classpath. Add the JDK's
+// HTTP server API for compilation only; the test JVM supplies the actual module.
+def testJdk = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(17)
+}
+def testHttpServerApi = tasks.register('testHttpServerApi', Jar) {
+    archiveFileName = 'jdk-httpserver.jar'
+    destinationDirectory = layout.buildDirectory.dir('test-fixtures')
+    from(testJdk.map { zipTree(it.metadata.installationPath.file('jmods/jdk.httpserver.jmod').asFile) }) {
+        include 'classes/com/sun/net/httpserver/**'
+        includeEmptyDirs = false
+        eachFile { path = path.substring('classes/'.length()) }
+    }
+}
+
 dependencies {
     //compileOnly "com.android.tools.build:gradle:$agp_version"
     //noinspection GradleDependency,GradlePackageUpdate
     //coreLibraryDesugaring('com.android.tools:desugar_jdk_libs_nio:2.0.4')
     coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)
+    testCompileOnly(files(testHttpServerApi))
     testImplementation(libs.androidx.junit)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.roborazzi)

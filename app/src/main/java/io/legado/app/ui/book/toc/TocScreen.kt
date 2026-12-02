@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.toc
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,11 +27,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -70,6 +74,7 @@ import io.legado.app.data.entities.Bookmark
 import io.legado.app.data.entities.CatalogOutlineEntry
 import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isVideo
+import io.legado.app.help.book.supportsChapterTransfer
 import io.legado.app.help.config.NgThemeModeStore
 import io.legado.app.ui.book.read.CatalogVipIcon
 import io.legado.app.ui.design.components.compose.NgBookCover
@@ -101,6 +106,16 @@ internal data class TocChapterUiItem(
     val displayTitle: String = chapter.title,
 )
 
+internal data class TocChapterTransferState(
+    val active: Boolean = false,
+    val selected: Set<String> = emptySet(),
+    val copied: Set<String> = emptySet(),
+    val counts: Map<String, Int> = emptyMap(),
+    val uncopiedOnly: Boolean = false,
+    val choosingRange: Boolean = false,
+    val rangeStart: String? = null,
+)
+
 internal data class TocUiState(
     val book: Book? = null,
     val reverseToc: Boolean = false,
@@ -121,6 +136,7 @@ internal data class TocUiState(
     val loadWordCount: Boolean = false,
     val splitLongChapter: Boolean = false,
     val isLocalTxt: Boolean = false,
+    val transfer: TocChapterTransferState = TocChapterTransferState(),
 )
 
 internal enum class TocMenuAction(val itemId: Int) {
@@ -133,6 +149,15 @@ internal enum class TocMenuAction(val itemId: Int) {
     ExportMarkdown(0x7507),
     Log(0x7508),
     NetworkLog(0x7509),
+    SelectChapters(0x7510),
+    ShowUncopied(0x7511),
+    ResetChapterHistory(0x7512),
+    SelectAllChapters(0x7513),
+    InvertChapters(0x7514),
+    ClearChapters(0x7515),
+    ExitChapterSelection(0x7516),
+    SelectChapterRange(0x7517),
+    CountSelectedChapters(0x7518),
     ;
 
     companion object {
@@ -150,7 +175,10 @@ internal sealed interface TocUiEvent {
     data class QueryChange(val query: String) : TocUiEvent
     data class Menu(val action: TocMenuAction) : TocUiEvent
     data class ChapterClick(val chapter: BookChapter) : TocUiEvent
-    data class ChapterLongClick(val title: String) : TocUiEvent
+    data class ChapterLongClick(val item: TocChapterUiItem) : TocUiEvent
+    data class VisibleChapters(val urls: List<String>) : TocUiEvent
+    data object CopySelected : TocUiEvent
+    data object ExportSelected : TocUiEvent
     data class BookmarkClick(val bookmark: Bookmark) : TocUiEvent
     data class BookmarkLongClick(val bookmark: Bookmark, val position: Int) : TocUiEvent
 }
@@ -161,6 +189,7 @@ internal fun TocScreen(
     state: TocUiState,
     onEvent: (TocUiEvent) -> Unit,
 ) {
+    BackHandler(enabled = state.transfer.active) { onEvent(TocUiEvent.Back) }
     val context = LocalContext.current
     val themeSnapshot = NgTheme.snapshot
     val presentation = remember(context, themeSnapshot) { NgThemeModeStore.current(context) }
@@ -232,7 +261,8 @@ internal fun TocScreen(
                     selectionColors = dockSelectionColors,
                     semanticRole = Role.Tab,
                 )
-                TocListSummary(state = state, onEvent = onEvent)
+                if (state.transfer.active) TocSelectionActions(state, onEvent)
+                else TocListSummary(state = state, onEvent = onEvent)
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.weight(1f).onSizeChanged { pagerHeightPx = it.height },
@@ -284,6 +314,7 @@ private fun TocTopBar(
                     contentDescription = stringResource(R.string.close),
                     onClick = { onEvent(TocUiEvent.SearchExpandedChange(false)) },
                 )
+                if (state.transfer.active) TocMoreMenu(state = state, onEvent = onEvent)
             },
         )
     } else {
@@ -370,6 +401,10 @@ private fun TocListSummary(state: TocUiState, onEvent: (TocUiEvent) -> Unit) {
         bookmarks && state.query.isNotBlank() ->
             stringResource(R.string.read_catalog_search_bookmark_count, count)
         bookmarks -> stringResource(R.string.read_catalog_bookmark_count, count)
+        state.transfer.uncopiedOnly -> stringResource(
+            R.string.read_catalog_search_chapter_count,
+            state.chapters.count { it.chapter.url !in state.transfer.copied },
+        )
         state.query.isNotBlank() -> stringResource(R.string.read_catalog_search_chapter_count, count)
         else -> {
             val total = state.totalChapterCount
@@ -429,6 +464,61 @@ private fun TocListSummary(state: TocUiState, onEvent: (TocUiEvent) -> Unit) {
 }
 
 @Composable
+private fun TocSelectionActions(state: TocUiState, onEvent: (TocUiEvent) -> Unit) {
+    val selection = state.transfer
+    val selectedCount = selection.selected.size
+    val (known, total) = remember(selection.selected, selection.counts) {
+        var knownCount = 0
+        var totalChars = 0L
+        selection.selected.forEach { url ->
+            selection.counts[url]?.let {
+                knownCount++
+                totalChars += it
+            }
+        }
+        knownCount to totalChars
+    }
+    val summary = if (known == selectedCount) {
+        stringResource(R.string.chapter_transfer_total, selectedCount, total)
+    } else {
+        stringResource(R.string.chapter_transfer_total_unknown, selectedCount, total, selectedCount - known)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        HorizontalDivider(
+            modifier = Modifier.padding(top = 8.dp),
+            color = Color(NgTheme.colors.outlineVariant).copy(alpha = 0.35f),
+        )
+        Text(
+            text = summary,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            color = Color(NgTheme.colors.onSurfaceVariant),
+            fontSize = 12.sp,
+        )
+        if (selection.choosingRange) {
+            Text(
+                text = stringResource(
+                    if (selection.rangeStart == null) R.string.chapter_transfer_range_start
+                    else R.string.chapter_transfer_range_end,
+                ),
+                modifier = Modifier.padding(horizontal = 4.dp),
+                color = Color(NgTheme.colors.primary),
+                fontSize = 12.sp,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(
+                onClick = { onEvent(TocUiEvent.CopySelected) },
+                enabled = !state.reversing && selectedCount > 0,
+            ) { Text(stringResource(R.string.chapter_transfer_copy_selected)) }
+            TextButton(
+                onClick = { onEvent(TocUiEvent.ExportSelected) },
+                enabled = !state.reversing && selectedCount > 0,
+            ) { Text(stringResource(R.string.chapter_transfer_export)) }
+        }
+    }
+}
+
+@Composable
 private fun TocMoreMenu(
     state: TocUiState,
     onEvent: (TocUiEvent) -> Unit,
@@ -460,10 +550,34 @@ private fun TocMoreMenu(
 
 @Composable
 private fun tocMenuItems(state: TocUiState): List<NgExpandableActionMenuItem> = buildList {
+    if (state.transfer.active) {
+        val enabled = !state.reversing
+        add(TocMenuAction.SelectAllChapters.item(R.string.select_all, R.drawable.ic_select_all, enabled = enabled))
+        add(TocMenuAction.InvertChapters.item(R.string.chapter_transfer_invert, R.drawable.ic_select_all, enabled = enabled))
+        add(TocMenuAction.SelectChapterRange.item(
+            R.string.chapter_transfer_range, R.drawable.ic_select_interval,
+            checked = state.transfer.choosingRange, enabled = enabled,
+        ))
+        add(TocMenuAction.CountSelectedChapters.item(
+            R.string.chapter_transfer_count, R.drawable.ic_cfg_about,
+            enabled = enabled && state.transfer.selected.any { it !in state.transfer.counts },
+        ))
+        add(TocMenuAction.ClearChapters.item(R.string.chapter_transfer_clear, R.drawable.ic_baseline_close))
+        add(TocMenuAction.ExitChapterSelection.item(R.string.chapter_transfer_exit, R.drawable.ic_baseline_close))
+        return@buildList
+    }
     if (state.selectedTab == TOC_TAB_BOOKMARKS) {
         add(TocMenuAction.ExportBookmark.item(R.string.export, R.drawable.ic_export))
         add(TocMenuAction.ExportMarkdown.item(R.string.export_md, R.drawable.ic_code))
     } else {
+        if (state.book?.supportsChapterTransfer == true) {
+            add(TocMenuAction.SelectChapters.item(R.string.chapter_transfer_select, R.drawable.ic_select_all, enabled = !state.reversing))
+            add(TocMenuAction.ShowUncopied.item(
+                R.string.chapter_transfer_uncopied, R.drawable.ic_bookshelf_manage_filter_settings,
+                checked = state.transfer.uncopiedOnly,
+            ))
+            add(TocMenuAction.ResetChapterHistory.item(R.string.chapter_transfer_reset, R.drawable.ic_history))
+        }
         if (state.isLocalTxt) {
             add(TocMenuAction.TocRegex.item(R.string.txt_toc_rule, R.drawable.ic_code))
             add(
@@ -541,7 +655,7 @@ private fun TocChapterPage(
     val searchResults = remember(bookKey, state.chapterScrollToken) {
         state.query.isNotBlank()
     }
-    val foldEnabled = !searching && !searchResults
+    val foldEnabled = !searching && !searchResults && !state.transfer.uncopiedOnly
     val outline = remember(state.chapters) {
         state.chapters.map {
             CatalogOutlineEntry(it.chapter.primaryStr(), it.chapter.index, it.chapter.isVolume)
@@ -550,21 +664,37 @@ private fun TocChapterPage(
     val storedProjection = remember(outline, collapsedVolumes, reversed, searchResults) {
         projectTocCatalogRows(outline, collapsedVolumes, reversed, searchResults)
     }
-    val projection = remember(storedProjection, state.catalogDescending) {
-        storedProjection.inDisplayOrder(state.catalogDescending)
-    }
     val itemsByKey = remember(state.chapters) {
         state.chapters.associateBy { it.chapter.primaryStr() }
     }
+    val projection = remember(
+        storedProjection, outline, searchResults, reversed, itemsByKey,
+        state.catalogDescending, state.transfer.uncopiedOnly, state.transfer.copied,
+    ) {
+        val rows = if (state.transfer.uncopiedOnly) {
+            val expanded = projectTocCatalogRows(outline, emptySet(), reversed, searchResults)
+            expanded.copy(visibleRows = expanded.visibleRows.filter {
+                itemsByKey.getValue(it.url).chapter.url !in state.transfer.copied
+            })
+        } else storedProjection
+        rows.inDisplayOrder(state.catalogDescending)
+    }
+    val currentOnEvent by rememberUpdatedState(onEvent)
+    LaunchedEffect(listState, itemsByKey, state.loadWordCount, state.transfer.active) {
+        if (!state.loadWordCount && !state.transfer.active) return@LaunchedEffect
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { itemsByKey[it.key]?.chapter?.url }
+        }.collect { currentOnEvent(TocUiEvent.VisibleChapters(it)) }
+    }
     var foldScrollJob by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(bookKey, state.chapterScrollToken, state.catalogDescending) {
+    LaunchedEffect(bookKey, state.chapterScrollToken, state.catalogDescending, state.transfer.uncopiedOnly) {
         foldScrollJob?.cancel()
-        if (state.chapters.isNotEmpty()) {
+        if (projection.visibleRows.isNotEmpty()) {
             val target = state.chapters[state.chapterScrollIndex.coerceIn(state.chapters.indices)]
             val currentKey = state.chapters.firstOrNull {
                 it.chapter.index == state.book?.durChapterIndex
             }?.chapter?.primaryStr()
-            val currentVolume = currentKey?.let(projection.parentVolumeByKey::get)
+            val currentVolume = if (foldEnabled) currentKey?.let(projection.parentVolumeByKey::get) else null
             val nextCollapsed = if (currentVolume != null) collapsedVolumes - currentVolume
                 else collapsedVolumes
             val targetProjection = if (nextCollapsed != collapsedVolumes) {
@@ -620,17 +750,28 @@ private fun TocChapterPage(
                     cached = state.book?.isLocal == true ||
                         item.chapter.isVolume ||
                         item.chapter.getFileName() in state.cachedFileNames,
-                    showWordCount = state.loadWordCount,
+                    wordCount = when {
+                        !state.loadWordCount && !state.transfer.active -> null
+                        state.book?.supportsChapterTransfer == true -> state.transfer.counts[item.chapter.url]?.let {
+                            stringResource(R.string.chapter_transfer_words, it)
+                        }
+                        item.chapter.isVolume -> null
+                        else -> item.chapter.wordCount?.takeIf(String::isNotBlank)
+                    },
+                    copied = item.chapter.url in state.transfer.copied,
+                    checked = if (state.transfer.active) item.chapter.url in state.transfer.selected ||
+                        item.chapter.url == state.transfer.rangeStart else null,
                     collapsed = item.chapter.primaryStr() in collapsedVolumes,
                     onToggleVolume = if (item.chapter.isVolume && foldEnabled) {
                         { toggleVolume(item) }
                     } else null,
                     onClick = {
-                        if (item.chapter.isVolume && foldEnabled && state.book?.isVideo != true) {
+                        if (!state.transfer.active && item.chapter.isVolume && foldEnabled && state.book?.isVideo != true) {
                             toggleVolume(item)
                         } else onEvent(TocUiEvent.ChapterClick(item.chapter))
                     },
-                    onLongClick = { onEvent(TocUiEvent.ChapterLongClick(item.displayTitle)) },
+                    onLongClick = if (state.transfer.active) null
+                        else { { onEvent(TocUiEvent.ChapterLongClick(item)) } },
                 )
             }
         }
@@ -643,15 +784,26 @@ private fun TocChapterRow(
     item: TocChapterUiItem,
     current: Boolean,
     cached: Boolean,
-    showWordCount: Boolean,
+    wordCount: String?,
+    copied: Boolean,
+    checked: Boolean?,
     collapsed: Boolean,
     onToggleVolume: (() -> Unit)?,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
 ) {
     val chapter = item.chapter
     val secondary = Color(NgTheme.colors.onSurfaceVariant)
     val leading = if (chapter.isVolume) 44.dp else 8.dp
+    val rowAction = if (checked == null) {
+        Modifier.semantics { selected = current }.combinedClickable(
+            role = Role.Button,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    } else {
+        Modifier.toggleable(checked, role = Role.Checkbox) { onClick() }
+    }
     Box(
         modifier = Modifier.fillMaxWidth()
             .background(
@@ -663,12 +815,14 @@ private fun TocChapterRow(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(end = 20.dp).heightIn(min = 44.dp)
-                .semantics { selected = current }
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .then(rowAction)
                 .padding(start = leading, end = 0.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (checked != null) {
+                Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.size(20.dp))
+            }
             if (chapter.isVip) {
                 CatalogVipIcon(
                     isPaid = chapter.isPay,
@@ -698,9 +852,15 @@ private fun TocChapterRow(
                     )
                 }
             }
-            chapter.wordCount?.takeIf {
-                showWordCount && !chapter.isVolume && it.isNotBlank()
-            }?.let {
+            if (copied) {
+                Text(
+                    text = stringResource(R.string.chapter_transfer_copied_mark),
+                    color = Color(NgTheme.colors.primary),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                )
+            }
+            wordCount?.let {
                 Text(
                     text = it,
                     modifier = Modifier.widthIn(max = 68.dp),

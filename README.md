@@ -1,99 +1,55 @@
-<div align="center">
-
-<img width="128" height="128" src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Legado NG" />
-
-# 阅读 NG · Legado NG
-
-### Next Generation Legado
-
-**致力于打造下一代阅读体验**
-
-一款支持自定义书源和本地书籍的 Android 阅读器。<br>
-自由调整阅读样式，用 AI 辅助阅读，为不同角色搭配声音，也能用动态主题装点界面。
-
-[![GitHub Stars](https://img.shields.io/github/stars/joestar817/legado_NG?style=flat-square&logo=github)](https://github.com/joestar817/legado_NG/stargazers)
-[![GitHub Release](https://img.shields.io/github/v/release/joestar817/legado_NG?include_prereleases&style=flat-square&label=release)](https://github.com/joestar817/legado_NG/releases/latest)
-[![GitHub Downloads](https://img.shields.io/github/downloads/joestar817/legado_NG/total?style=flat-square&label=downloads)](https://github.com/joestar817/legado_NG/releases)
-[![License](https://img.shields.io/github/license/joestar817/legado_NG?style=flat-square)](LICENSE)
-
-**[下载最新版](https://github.com/joestar817/legado_NG/releases/latest)** ·
-**[使用帮助](app/src/main/assets/web/help/md/appHelp.md)** ·
-**[交流反馈](https://t.me/+lYttMZGrQ1RkOTE1)** ·
-**[English](English.md)**
-
-</div>
-
-## 为什么选择 Legado NG
-
-- **更丰富的界面与主题**：重新设计主要页面，提供透明玻璃、液态玻璃和动态背景等多种效果。
-- **AI 辅助阅读**：净化正文、分析书籍，也可以围绕正在读的书与 AI 对话。
-- **更自由的听书体验**：管理朗读引擎和发音人，为不同角色搭配音色，支持多人朗读与有声书播放。
-
-## 核心能力
-
-|  | 功能 | 说明 |
-| :---: | --- | --- |
-| 📖 | 在线与本地阅读 | 导入自定义书源，搜索多个来源、浏览发现、切换书源；也可扫描或导入本地 TXT、EPUB 文件 |
-| 🗂️ | 书架与书籍管理 | 列表或网格展示书籍，支持分组、排序、阅读记录、书签、关联作品和书籍快捷操作 |
-| 🎨 | 界面与主题 | 透明玻璃、液态玻璃、柔光和动态背景；可单独设置阅读配色，选择悬浮控件和翻页方式 |
-| ✨ | AI 阅读辅助 | 净化段落或章节、生成替换规则、分析书籍、整理角色卡，并结合当前书籍内容对话 |
-| 🎧 | 多角色听书 | 使用系统或在线朗读引擎，为角色分配声音；支持跨章播放、提前缓存、进度跳转和有声书离线缓存 |
-| 🧩 | 书源与规则 | 导入、编辑、登录、分组和批量管理书源，编写目录与正文规则；为替换规则分组、指定适用范围并查看效果 |
-| 🔌 | AI 服务与扩展 | 接入多家 AI 服务，通过技能（Skills）和工具调用扩展 AI 功能；内置 MCP 服务，供外部工具访问书籍、章节等数据 |
-| ☁️ | 备份与配置 | 通过 WebDAV 备份和恢复数据，导入书源、订阅源、主题、阅读排版和朗读引擎配置 |
-| 🛠️ | 调试与日志 | 逐步调试书源规则，查看高亮代码、调试日志和网络日志；支持隐藏日志中的敏感信息及导出日志 |
-
-## 当前状态
-
-Legado NG 持续开发中，后续会继续修复问题、改善兼容性和运行速度，并完善使用细节。
-
-- 基础阅读、书架、搜索换源、规则管理、设置与备份等主要流程可正常使用。
-- AI、在线朗读和 MCP 功能需要自行配置后使用。
-- 少量 JavaScript 书源使用的独立脚本运行环境（QuickJS）仍处于实验阶段。
-- 欢迎通过 Issues 或交流群反馈使用中遇到的问题。
-
-## 界面展示
-
 <p align="center">
-  <a href="docs/images/readme/ng-my.webp"><img src="docs/images/readme/ng-my.webp" width="23%" alt="Legado NG 我的页面" /></a>
-  <a href="docs/images/readme/ng-ai-providers.webp"><img src="docs/images/readme/ng-ai-providers.webp" width="23%" alt="Legado NG AI 提供商管理" /></a>
-  <a href="docs/images/readme/ng-tts-voices.webp"><img src="docs/images/readme/ng-tts-voices.webp" width="23%" alt="Legado NG 发音人管理" /></a>
-  <a href="docs/images/readme/ng-about.webp"><img src="docs/images/readme/ng-about.webp" width="23%" alt="Legado NG 关于页面" /></a>
+  <img width="96" height="96" src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="阅读 NG" />
 </p>
 
-## 下载与开始使用
+# 阅读 NG · 章节复制与导出
 
-前往 **[GitHub Releases](https://github.com/joestar817/legado_NG/releases/latest)** 下载最新 APK。
+基于 [阅读 NG](https://github.com/joestar817/legado_NG) 的 Android 阅读器增量分支。适合把小说或专业书的指定章节整理成完整文本，再交给 ChatGPT 或其他工具分析。复制、字数统计和文件导出均在应用内运行，无需 AI 模型、API Key 或 MCP 服务。
 
-首次使用时，可以导入自己的书源或订阅源，也可以直接导入本地 TXT／EPUB 文件。AI 和在线朗读按需配置，不影响基础阅读。
+**[下载 APK](https://github.com/zoeyzhang233666/legado-ng-chapter-transfer/releases/latest/download/Legado-NG-Chapter-Transfer.apk)** · [发布说明](https://github.com/zoeyzhang233666/legado-ng-chapter-transfer/releases/latest) · [提交问题](https://github.com/zoeyzhang233666/legado-ng-chapter-transfer/issues) · [上游使用帮助](app/src/main/assets/web/help/md/appHelp.md)
 
-Legado NG 可与阅读原版、阅读 Sigma 同时安装，各自保存应用数据。
+## 安装
 
-| 类型 | 包名 |
-| --- | --- |
-| 正式版 | `io.legado.app.ng.release` |
-| 调试版 | `io.legado.app.ng.debug` |
+1. 在 Android 手机上下载 `Legado-NG-Chapter-Transfer.apk`。
+2. 打开 APK 并按 Android 提示完成安装。最低支持 Android 5.0（API 21），发布验收使用 Android 15。
+3. 通过书架导入本地 TXT、EPUB，或者使用已配置的书源打开有权处理的在线书籍。
 
-## 项目关系
+Release 提供独立的签名调试包 `io.legado.app.ng.debug`，可与上游正式包 `io.legado.app.ng.release` 并装。两个包各自保存书架、书源和阅读进度。
 
-Legado NG 从阅读 Sigma 的代码发展而来，沿用 Legado 的书源规则和阅读功能，并在此基础上改进界面，加入 AI 辅助阅读、多角色听书和动态主题。
+## 复制和导出章节
 
-## 使用须知
+1. **复制当前章**。在正文右上角菜单点「复制本章全文」，一次复制章节标题和完整正文。
+2. **从目录复制一章**。长按章节，点「复制本章全文」，无需先打开该章。
+3. **批量整理**。在目录菜单点「多选章节」，逐章勾选，也可使用全选、反选或清除选择。点「选择连续范围」后，依次点选两个端点。
+4. **复制或存为文件**。点「复制所选章节」或「导出章节」，按原书顺序合并章节，保留标题、段落和换行。文件格式为 UTF-8 TXT 或 Markdown。
 
-Legado NG 只提供阅读器、规则引擎和相关管理工具，不提供任何书籍、书源、订阅源或其他内容服务。
+目录字数按正文的非空白 Unicode 字符统计，标点计入。未获取正文的在线章节字数保持未知，可用「获取所选章节字数」主动获取。已复制标记按书籍保存，可在目录筛选未复制章节或重置记录。导出文件不计入复制记录。
 
-应用中的网页访问、自定义规则、第三方书源、订阅源及其他外部数据均由用户自行配置或导入。项目开发者不制作、不维护、不分发第三方内容源，也无法保证第三方数据的合法性、可用性或安全性。
+本地 TXT 和 EPUB 可离线使用。在线章节优先读取已有缓存，缺少正文时使用该书原有的书源配置。遇到章节读取失败时，应用会指出失败章节。超出剪贴板容量时会保留原剪贴板并提供导出入口。极端超长且无换行的 TXT 仍受上游分章限制。
 
-使用者应遵守所在地法律法规，并自行确认和承担所使用数据来源及内容的责任。
+## 原有阅读能力
 
-## 交流与帮助
+沿用阅读 NG 的书源下载和管理、联网搜书、书架、阅读设置、本地书籍解析、正文缓存、AI、Skills 和 MCP。上游使用说明和英文简介可查阅 [阅读 NG 文档](app/src/main/assets/web/help/md/appHelp.md)和[上游英文 README](English.md)。
 
-- [下载最新版](https://github.com/joestar817/legado_NG/releases/latest)
-- [使用帮助](app/src/main/assets/web/help/md/appHelp.md)
-- [Telegram 交流反馈群组](https://t.me/+lYttMZGrQ1RkOTE1)
-- [GitHub Issues](https://github.com/joestar817/legado_NG/issues)
+本分支基于 2026-12-02 的上游提交 [53a8aa6](https://github.com/joestar817/legado_NG/commit/53a8aa68740d5078a812e29f34019584d61b6b49)。阅读 NG 延续了阅读 Sigma 和 Legado 的书源规则与阅读功能。
 
-反馈问题时，建议同时提供应用版本、Android 版本、复现步骤，以及必要的日志或截图。
+## 构建与测试
+
+需要 JDK 17、Android SDK API 36 以及可访问构建依赖的网络。建议使用 Git 克隆，Gradle 通过提交数生成 Android 版本号。
+
+```bash
+git clone https://github.com/zoeyzhang233666/legado-ng-chapter-transfer.git
+cd legado-ng-chapter-transfer
+./gradlew :app:assembleAppDebug
+```
+
+APK 位于 `app/build/outputs/apk/app/debug/`。Release 页面提供安装包和 SHA-256 校验清单，可执行 `shasum -a 256 -c SHA256SUMS.txt` 核对下载文件。上游的正式签名构建流程使用维护者自己的签名配置。
+
+首个版本在 Android 15 模拟器验证了本地 TXT、EPUB、在线分页及失败处理、目录多选、复制记录、两种文件导出和大文本回退。目录、章节缓存及文本处理专项共 28 项 JVM 测试通过，书源导入、书架、Skills 和 MCP 回归共 27 项通过。全量 JVM 回归在部分朗读、书架分组和界面用例失败后停止。当前工作流详情见 [GitHub Actions](https://github.com/zoeyzhang233666/legado-ng-chapter-transfer/actions)。
+
+## 使用范围
+
+本项目提供阅读器及文本处理功能。书籍、书源和订阅源由使用者配置或导入。请仅复制、导出和分享你有权处理的内容。反馈时请附应用版本、Android 版本、书籍格式和复现步骤。
 
 ## 动态主题与动效素材来源
 
@@ -103,7 +59,7 @@ Legado NG 的“湖畔樱花”“好奇猫咪”动态主题及播放器“雨�
 - “好奇猫咪”：取材自 [Workshop 3455074362「4K Curious Cats (PHONE)」](https://steamcommunity.com/sharedfiles/filedetails/?id=3455074362)
 - “雨夜”：取材自 [Workshop 3503882817「Convenience Store in the Rain」](https://steamcommunity.com/sharedfiles/filedetails/?id=3503882817)
 
-原作品著作权归各自作者所有。如权利人认为相关使用不当，请通过项目 Issue 或交流渠道联系我们，我们会及时删除或替换相关素材。
+原作品著作权归各自作者所有。如权利人认为相关使用不当，请通过本仓库的 Issues 联系维护者。
 
 ## 致谢
 
@@ -121,15 +77,3 @@ Legado NG 的“湖畔樱花”“好奇猫咪”动态主题及播放器“雨�
 ## 许可证
 
 项目源代码基于 [GNU General Public License v3.0](LICENSE) 开源。第三方素材的权利归各自作者所有，并按上方来源说明使用和处理。
-
----
-
-<div align="center">
-
-如果 Legado NG 对你有帮助，欢迎点个 ⭐ 支持项目。
-
-**[Star](https://github.com/joestar817/legado_NG)** ·
-**[Releases](https://github.com/joestar817/legado_NG/releases/latest)** ·
-**[Community](https://t.me/+lYttMZGrQ1RkOTE1)**
-
-</div>

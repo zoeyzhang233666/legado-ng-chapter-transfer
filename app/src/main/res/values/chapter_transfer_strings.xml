@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chapter_transfer_copy">Copy full chapter</string>
+    <string name="chapter_transfer_copy_selected">Copy selected</string>
+    <string name="chapter_transfer_export">Export chapters</string>
+    <string name="chapter_transfer_select">Select chapters</string>
+    <string name="chapter_transfer_invert">Invert selection</string>
+    <string name="chapter_transfer_clear">Clear selection</string>
+    <string name="chapter_transfer_exit">Exit selection</string>
+    <string name="chapter_transfer_range">Select a range</string>
+    <string name="chapter_transfer_range_start">Tap the first chapter of the range</string>
+    <string name="chapter_transfer_range_end">Tap the last chapter of the range</string>
+    <string name="chapter_transfer_uncopied">Only show uncopied chapters</string>
+    <string name="chapter_transfer_reset">Reset copy history</string>
+    <string name="chapter_transfer_reset_question">Clear the copied marks for this book?</string>
+    <string name="chapter_transfer_copied_mark">Copied</string>
+    <string name="chapter_transfer_count">Count selected text</string>
+    <string name="chapter_transfer_words">%1$d chars</string>
+    <string name="chapter_transfer_total">%1$d selected · %2$d chars</string>
+    <string name="chapter_transfer_total_unknown">%1$d selected · %2$d chars counted · %3$d unknown</string>
+    <string name="chapter_transfer_copied">Copied %1$d chapter(s)</string>
+    <string name="chapter_transfer_exported">Chapters exported</string>
+    <string name="chapter_transfer_progress">Reading chapter %1$d of %2$d</string>
+    <string name="chapter_transfer_saving">Saving chapters…</string>
+    <string name="chapter_transfer_failed">Chapter operation failed</string>
+    <string name="chapter_transfer_chapter_failed">“%1$s” could not be read. %2$s</string>
+    <string name="chapter_transfer_missing">The selected chapters could not be found. Refresh the table of contents and try again.</string>
+    <string name="chapter_transfer_empty">No chapter text was found.</string>
+    <string name="chapter_transfer_no_source">The book source is unavailable.</string>
+    <string name="chapter_transfer_timeout">The chapter request timed out.</string>
+    <string name="chapter_transfer_history_failed">Text copied. Copy history could not be saved.</string>
+    <string name="chapter_transfer_clipboard_large">The text is too large for the clipboard. Export it as TXT or Markdown.</string>
+    <string name="chapter_transfer_clipboard_failed">The clipboard could not accept this text. You can export it as a file.</string>
+</resources>

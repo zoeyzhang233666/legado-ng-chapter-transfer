@@ -43,7 +43,8 @@ object BookContent {
         redirectUrl: String,
         body: String?,
         nextChapterUrl: String?,
-        needSave: Boolean = true
+        needSave: Boolean = true,
+        requireComplete: Boolean = false,
     ): String {
         body ?: throw NoStackTraceException(
             appCtx.getString(R.string.error_get_web_content, baseUrl)
@@ -69,7 +70,7 @@ object BookContent {
         var contentData = analyzeContent(
             book, baseUrl, redirectUrl, body, contentRule, bookChapter, bookSource, mNextChapterUrl
         )
-        contentList.add(contentData.first)
+        contentList.add(checkedPage(contentData.first, requireComplete))
         if (contentData.second.size == 1) {
             val webJs = contentRule.webJs
             var nextUrl = contentData.second[0]
@@ -87,6 +88,9 @@ object BookContent {
                     coroutineContext = currentCoroutineContext()
                 )
                 val res = analyzeUrl.getStrResponseAwait(jsStr = webJs) //控制并发访问
+                if (requireComplete && (!res.isSuccessful() || res.body == null)) {
+                    throw NoStackTraceException("正文分页请求失败 (HTTP " + res.code() + ")")
+                }
                 res.body?.let { nextBody ->
                     contentData = analyzeContent(
                         book, nextUrl, res.url, nextBody, contentRule,
@@ -95,7 +99,7 @@ object BookContent {
                     )
                     nextUrl =
                         if (contentData.second.isNotEmpty()) contentData.second[0] else ""
-                    contentList.add(contentData.first)
+                    contentList.add(checkedPage(contentData.first, requireComplete))
                     Debug.log(bookSource.bookSourceUrl, "第${contentList.size}页完成")
                 }
             }
@@ -114,12 +118,18 @@ object BookContent {
                     coroutineContext = currentCoroutineContext()
                 )
                 val res = analyzeUrl.getStrResponseAwait() //控制并发访问
-                analyzeContent(
-                    book, urlStr, res.url, res.body!!, contentRule,
-                    bookChapter, bookSource, mNextChapterUrl,
-                    getNextPageUrl = false,
-                    printLog = false
-                ).first
+                if (requireComplete && (!res.isSuccessful() || res.body == null)) {
+                    throw NoStackTraceException("正文分页请求失败 (HTTP " + res.code() + ")")
+                }
+                checkedPage(
+                    analyzeContent(
+                        book, urlStr, res.url, res.body!!, contentRule,
+                        bookChapter, bookSource, mNextChapterUrl,
+                        getNextPageUrl = false,
+                        printLog = false
+                    ).first,
+                    requireComplete,
+                )
             }.collect {
                 currentCoroutineContext().ensureActive()
                 contentList.add(it)
@@ -211,6 +221,11 @@ object BookContent {
     }
 
     @Throws(Exception::class)
+    private fun checkedPage(content: String, requireComplete: Boolean): String {
+        if (requireComplete && content.isBlank()) throw ContentEmptyException("正文分页内容为空")
+        return content
+    }
+
     private suspend fun analyzeContent(
         book: Book,
         baseUrl: String,

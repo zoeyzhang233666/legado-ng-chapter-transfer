@@ -16,7 +16,10 @@ import io.legado.app.utils.EncodingDetect
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.StringUtils
 import io.legado.app.utils.Utf8BomUtils
+import java.io.DataInputStream
+import java.io.EOFException
 import java.io.FileNotFoundException
+import java.io.InputStream
 import java.nio.charset.Charset
 import java.util.regex.Matcher
 import java.util.regex.Pattern
@@ -49,8 +52,8 @@ class TextFile(private var book: Book) {
 
         @Synchronized
         @Throws(FileNotFoundException::class)
-        fun getContent(book: Book, bookChapter: BookChapter): String {
-            return getTextFile(book).getContent(bookChapter)
+        fun getContent(book: Book, bookChapter: BookChapter, preserveOriginal: Boolean = false): String {
+            return getTextFile(book).getContent(bookChapter, preserveOriginal)
         }
 
         fun clear() {
@@ -115,42 +118,54 @@ class TextFile(private var book: Book) {
         return toc
     }
 
-    fun getContent(chapter: BookChapter): String {
-        val start = chapter.start!!
-        val end = chapter.end!!
-        if (txtBuffer == null || start > bufferEnd || end < bufferStart) {
-            LocalBook.getBookInputStream(book).use { bis ->
-                bufferStart = txtBufferSize * (start / txtBufferSize)
-                txtBuffer = ByteArray(min(txtBufferSize, bis.available() - bufferStart.toInt()))
-                bufferEnd = bufferStart + txtBuffer!!.size
-                bis.skip(bufferStart)
-                bis.read(txtBuffer)
+    fun getContent(chapter: BookChapter, preserveOriginal: Boolean = false): String {
+        val start = checkNotNull(chapter.start)
+        val end = checkNotNull(chapter.end)
+        val length = end - start
+        require(start >= 0 && length in 0..Int.MAX_VALUE.toLong())
+        if (length == 0L) return ""
+
+        if (txtBuffer == null || start !in bufferStart until bufferEnd) {
+            LocalBook.getBookInputStream(book).use { input ->
+                val offset = txtBufferSize * (start / txtBufferSize)
+                skipTo(input, offset)
+                val available = input.available()
+                val buffer = ByteArray(if (available > 0) min(available, txtBufferSize) else txtBufferSize)
+                var bytesRead = 0
+                while (bytesRead < buffer.size) {
+                    val count = input.read(buffer, bytesRead, buffer.size - bytesRead)
+                    if (count < 0) break
+                    bytesRead += count
+                }
+                txtBuffer = buffer
+                bufferStart = offset
+                bufferEnd = offset + bytesRead
             }
         }
-
-        val count = (end - start).toInt()
-        val buffer = ByteArray(count)
-
-        @Suppress("ConvertTwoComparisonsToRangeCheck")
-        if (start < bufferEnd && end > bufferEnd || start < bufferStart && end > bufferStart) {
-            /** 章节内容在缓冲区交界处 */
-            LocalBook.getBookInputStream(book).use { bis ->
-                bis.skip(start)
-                bis.read(buffer)
-            }
+        val content = if (end <= bufferEnd) {
+            String(checkNotNull(txtBuffer), (start - bufferStart).toInt(), length.toInt(), charset)
         } else {
-            /** 章节内容在缓冲区内 */
-            txtBuffer!!.copyInto(
-                buffer,
-                0,
-                (start - bufferStart).toInt(),
-                (end - bufferStart).toInt()
-            )
+            val buffer = ByteArray(length.toInt())
+            LocalBook.getBookInputStream(book).use { input ->
+                skipTo(input, start)
+                DataInputStream(input).readFully(buffer)
+            }
+            String(buffer, charset)
         }
+        return if (preserveOriginal) content else content.replace(padRegex, "　　")
+    }
 
-        return String(buffer, charset)
-            //.substringAfter(chapter.title) //之前裁切没有间隙，所以正文保留了标题，需要在这儿去掉
-            .replace(padRegex, "　　")
+    private fun skipTo(input: InputStream, offset: Long) {
+        var remaining = offset
+        while (remaining > 0) {
+            val skipped = input.skip(remaining)
+            if (skipped > 0) {
+                remaining -= skipped
+            } else {
+                if (input.read() == -1) throw EOFException()
+                remaining--
+            }
+        }
     }
 
     /**

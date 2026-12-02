@@ -416,7 +416,8 @@ object WebBook {
         book: Book,
         bookChapter: BookChapter,
         nextChapterUrl: String? = null,
-        needSave: Boolean = true
+        needSave: Boolean = true,
+        requireComplete: Boolean = false,
     ): String {
         if (bookSource.isJsSource()) {
             return JsSourceBook.getContentAwait(
@@ -429,6 +430,7 @@ object WebBook {
         }
         val contentRule = bookSource.getContentRule()
         if (contentRule.content.isNullOrEmpty()) {
+            if (requireComplete) throw NoStackTraceException("书源没有配置正文规则")
             Debug.log(bookSource.bookSourceUrl, "⇒正文规则为空,使用章节链接:${bookChapter.url}")
             return bookChapter.url
         }
@@ -445,7 +447,8 @@ object WebBook {
                 redirectUrl = bookChapter.getAbsoluteURL(),
                 body = book.tocHtml,
                 nextChapterUrl = nextChapterUrl,
-                needSave = needSave
+                needSave = needSave,
+                requireComplete = requireComplete,
             )
         } else {
             val analyzeUrl = AnalyzeUrl(
@@ -485,6 +488,9 @@ object WebBook {
                 }
             }
             checkRedirect(bookSource, res)
+            if (requireComplete && !res.isSuccessful()) {
+                throw NoStackTraceException("HTTP " + res.code())
+            }
             BookContent.analyzeContent(
                 bookSource = bookSource,
                 book = book,
@@ -493,7 +499,8 @@ object WebBook {
                 redirectUrl = res.url,
                 body = res.body,
                 nextChapterUrl = nextChapterUrl,
-                needSave = needSave
+                needSave = needSave,
+                requireComplete = requireComplete,
             )
         }
     }
