@@ -269,7 +269,7 @@ class ChapterTransferDeviceTest {
                 touch(railButton(copyLabel), long = true)
                 waitForLabel(context.getString(R.string.chapter_prompt_library))
                 click(context.getString(R.string.chapter_prompt_add))
-                val name = "Reader fixture prompt"
+                val name = "Reader fixture " + UUID.randomUUID().toString().take(8)
                 val prefix = "先列出大纲，再逐段解释。"
                 enterText(context.getString(R.string.chapter_prompt_name), name)
                 enterText(context.getString(R.string.chapter_prompt_body), prefix)
@@ -313,6 +313,24 @@ class ChapterTransferDeviceTest {
                 click(context.getString(R.string.chapter_prompt_none))
                 click("ll_copy_chapter")
                 assertTrue(clipboard(scenario) { it.startsWith(chapters.first().title) }.contains("第一正文。"))
+
+                click("ll_copy_chapter", AccessibilityNodeInfo.ACTION_LONG_CLICK)
+                click(context.getString(R.string.chapter_prompt_manage))
+                click(name)
+                val edited = "请翻译成英文。"
+                enterText(prefix, edited)
+                click(context.getString(R.string.chapter_prompt_save))
+                click(name)
+                click("ll_copy_chapter")
+                assertTrue(clipboard(scenario) { it.startsWith(edited) }.contains("第一正文。"))
+                click("ll_copy_chapter", AccessibilityNodeInfo.ACTION_LONG_CLICK)
+                click(context.getString(R.string.chapter_prompt_manage))
+                click(name)
+                click(context.getString(R.string.chapter_prompt_delete))
+                waitForLabel(context.getString(R.string.chapter_prompt_delete_confirm))
+                click(context.getString(R.string.chapter_prompt_delete))
+                waitUntil("delete the prompt") { library.entries().none { it.name == name } }
+                assertNull(library.selectedId())
             }
         } finally {
             createdPromptId?.let(library::remove)

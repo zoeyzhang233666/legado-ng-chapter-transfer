@@ -339,7 +339,9 @@ internal abstract class CatalogDrawerDialog : BottomSheetDialogFragment() {
                     onChapterClick = { if (!loading && tocViewModel?.isReversing != true) onChapterSelected(it) },
                     onTransferSelection = if (this@CatalogDrawerDialog is ReadCatalogDialog && book.supportsChapterTransfer) {
                         { chapter ->
-                            if (!loading && tocViewModel?.isReversing != true) {
+                            // Close the Compose window after the long-press dispatch returns.
+                            view.post {
+                                if (!view.isAttachedToWindow || loading || tocViewModel?.isReversing == true) return@post
                                 val current = catalogBook() ?: book
                                 startActivity(Intent(requireContext(), TocActivity::class.java).apply {
                                     putExtra("bookUrl", current.bookUrl)
