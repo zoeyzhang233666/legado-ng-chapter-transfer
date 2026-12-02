@@ -1,6 +1,9 @@
 package io.legado.app.help.book
 
+import android.app.Activity
 import android.content.ClipData
+import android.graphics.Rect
+import android.os.Bundle
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -10,15 +13,20 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.R
 import io.legado.app.constant.BookType
+import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.rule.ContentRule
+import io.legado.app.model.ReadBook
 import io.legado.app.model.localBook.LocalBook
+import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.ui.book.toc.TocActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -216,6 +224,202 @@ class ChapterTransferDeviceTest {
         }
     }
 
+    @Test
+    fun readerToolbarsAndDrawerCopyWithOrWithoutAPrompt() {
+        val file = File.createTempFile("reader-copy-", ".txt", context.cacheDir)
+        file.writeText("第1章 第一节\n第一正文。\n第2章 第二节\n第二正文。")
+        val book = localBook(file)
+        val chapters = LocalBook.getChapterList(book)
+        assertEquals(2, chapters.size)
+        val preferences = context.defaultSharedPreferences
+        val priorRailOrder = preferences.getString(PreferKey.readFloatingToolOrder, null)
+        val priorBottomOrder = preferences.getString(PreferKey.readBottomToolbarOrder, null)
+        val priorRailVisibility = preferences.getBoolean(PreferKey.showBrightnessView, true)
+        preferences.edit()
+            .putString(PreferKey.readFloatingToolOrder, "brightness,search,replace,theme,ai")
+            .putString(PreferKey.readBottomToolbarOrder, "catalog,read_aloud,interface,more")
+            .putBoolean(PreferKey.showBrightnessView, true)
+            .commit()
+        val library = ChapterPromptLibrary(context)
+        val priorPrompt = library.selectedId()
+        var createdPromptId: String? = null
+        library.select(null)
+        appDb.bookDao.insert(book)
+        appDb.bookChapterDao.insert(*chapters.toTypedArray())
+        val intent = Intent(context, ReadBookActivity::class.java).putExtra("bookUrl", book.bookUrl)
+        try {
+            ActivityScenario.launch<ReadBookActivity>(intent).use { scenario ->
+                waitUntil("reader content") { ReadBook.curTextChapter?.chapter?.bookUrl == book.bookUrl }
+                scenario.onActivity { it.showActionMenu() }
+                waitForLabel("ll_copy_chapter")
+                val copyLabel = context.getString(R.string.chapter_transfer_copy_short)
+                val dockLabel = context.getString(R.string.adjust_pos)
+                fun railButton(label: String) = checkNotNull(findNode(
+                    instrumentation.uiAutomation.rootInActiveWindow, label,
+                ) { it.viewIdResourceName == null && it.contentDescription?.toString() == label })
+                fun bounds(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
+                val initialX = bounds(railButton(copyLabel)).centerX()
+
+                click("ll_copy_chapter")
+                waitUntil("bottom toolbar copied the chapter") {
+                    chapters.first().url in ChapterCopyHistory.get(context, book.bookUrl)
+                }
+                val plain = clipboard(scenario) { it.startsWith(chapters.first().title) }
+                assertTrue(plain.contains("第一正文。"))
+                touch(railButton(copyLabel), long = true)
+                waitForLabel(context.getString(R.string.chapter_prompt_library))
+                click(context.getString(R.string.chapter_prompt_add))
+                val name = "Reader fixture " + UUID.randomUUID().toString().take(8)
+                val prefix = "先列出大纲，再逐段解释。"
+                enterText(context.getString(R.string.chapter_prompt_name), name)
+                enterText(context.getString(R.string.chapter_prompt_body), prefix)
+                click(context.getString(R.string.chapter_prompt_save))
+                waitUntil("saved prompt") {
+                    createdPromptId = library.entries().find { it.name == name }?.id
+                    createdPromptId != null
+                }
+                click(name)
+                waitForLabel(copyLabel)
+                touch(railButton(copyLabel))
+                assertTrue(clipboard(scenario) { it.startsWith(prefix) }.contains("第一正文。"))
+                touch(railButton(dockLabel))
+                waitUntil("copy moved to opposite side") {
+                    runCatching { bounds(railButton(copyLabel)).centerX() }.getOrDefault(initialX) != initialX
+                }
+                scenario.onActivity {
+                    it.getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText("fixture", "opposite side"))
+                }
+                touch(railButton(copyLabel))
+                assertTrue(clipboard(scenario) { it.startsWith(prefix) }.contains("第一正文。"))
+
+                click("ll_catalog")
+                waitForLabel(chapters[1].title)
+                val chapterRow = checkNotNull(findNode(
+                    instrumentation.uiAutomation.rootInActiveWindow, chapters[1].title,
+                ))
+                touch(chapterRow, long = true)
+                waitForLabel(context.getString(R.string.chapter_transfer_copy_selected))
+                click(chapters.first().title)
+                click(context.getString(R.string.chapter_transfer_copy_selected))
+                val batch = clipboard(scenario) { it.startsWith(prefix) && it.contains("第二正文。") }
+                assertEquals(1, batch.split(prefix).size - 1)
+                assertTrue(batch.indexOf("第一正文。") in 0 until batch.indexOf("第二正文。"))
+                assertEquals(0, ReadBook.durChapterIndex)
+                shell("input keyevent KEYCODE_BACK")
+                waitUntil("return to reader") { scenario.state == Lifecycle.State.RESUMED }
+                scenario.onActivity { it.showActionMenu() }
+                click("ll_copy_chapter", AccessibilityNodeInfo.ACTION_LONG_CLICK)
+                click(context.getString(R.string.chapter_prompt_none))
+                click("ll_copy_chapter")
+                assertTrue(clipboard(scenario) { it.startsWith(chapters.first().title) }.contains("第一正文。"))
+
+                click("ll_copy_chapter", AccessibilityNodeInfo.ACTION_LONG_CLICK)
+                click(context.getString(R.string.chapter_prompt_manage))
+                click(name)
+                val edited = "请翻译成英文。"
+                enterText(prefix, edited)
+                click(context.getString(R.string.chapter_prompt_save))
+                click(name)
+                click("ll_copy_chapter")
+                assertTrue(clipboard(scenario) { it.startsWith(edited) }.contains("第一正文。"))
+                click("ll_copy_chapter", AccessibilityNodeInfo.ACTION_LONG_CLICK)
+                click(context.getString(R.string.chapter_prompt_manage))
+                click(name)
+                click(context.getString(R.string.chapter_prompt_delete))
+                waitForLabel(context.getString(R.string.chapter_prompt_delete_confirm))
+                click(context.getString(R.string.chapter_prompt_delete))
+                waitUntil("delete the prompt") { library.entries().none { it.name == name } }
+                assertNull(library.selectedId())
+            }
+        } finally {
+            createdPromptId?.let(library::remove)
+            library.select(priorPrompt)
+            preferences.edit()
+                .putString(PreferKey.readFloatingToolOrder, priorRailOrder)
+                .putString(PreferKey.readBottomToolbarOrder, priorBottomOrder)
+                .putBoolean(PreferKey.showBrightnessView, priorRailVisibility)
+                .commit()
+            ChapterCopyHistory.reset(context, book.bookUrl)
+            appDb.bookDao.delete(book)
+            file.delete()
+        }
+    }
+
+    @Test
+    fun leavingAnOnlineBookSkipsTheOldShelfPromptAndManualAddStillWorks() {
+        ChapterServer().use { server ->
+            val source = BookSource(
+                bookSourceUrl = server.url,
+                bookSourceName = "Reader shelf fixture",
+                ruleContent = ContentRule(content = "@css:#text@html"),
+            )
+            val book = Book(
+                name = UUID.randomUUID().toString(),
+                origin = source.bookSourceUrl,
+                tocUrl = server.url,
+                bookUrl = server.url + "/book",
+                totalChapterNum = 1,
+                type = BookType.text or BookType.notShelf,
+            )
+            val chapter = BookChapter(title = "Shelf fixture chapter", index = 0, url = server.url + "/good", bookUrl = book.bookUrl)
+            val preferences = context.defaultSharedPreferences
+            val hadPreference = preferences.contains(PreferKey.showAddToShelfAlert)
+            val previous = preferences.getBoolean(PreferKey.showAddToShelfAlert, false)
+            preferences.edit().putBoolean(PreferKey.showAddToShelfAlert, true).commit()
+            appDb.bookSourceDao.insert(source)
+            val intent = Intent(context, ReadBookActivity::class.java)
+                .putExtra("bookUrl", book.bookUrl)
+                .putExtra("inBookshelf", false)
+            try {
+                appDb.bookDao.insert(book)
+                appDb.bookChapterDao.insert(chapter)
+                ActivityScenario.launch<ReadBookActivity>(intent).use { scenario ->
+                    waitUntil("online reader content") { ReadBook.curTextChapter?.chapter?.bookUrl == book.bookUrl }
+                    scenario.onActivity { it.finish() }
+                    waitUntil("exit without bookshelf prompt") { scenario.state == Lifecycle.State.DESTROYED }
+                    assertNull(appDb.bookDao.getBook(book.bookUrl))
+                }
+                appDb.bookDao.insert(book)
+                appDb.bookChapterDao.insert(chapter)
+                ActivityScenario.launch<ReadBookActivity>(intent).use { scenario ->
+                    waitUntil("online reader content") { ReadBook.curTextChapter?.chapter?.bookUrl == book.bookUrl }
+                    scenario.onActivity { it.showActionMenu() }
+                    click(context.getString(androidx.appcompat.R.string.abc_action_menu_overflow_description))
+                    click(context.getString(R.string.add_to_bookshelf))
+                    waitUntil("manually added book") { appDb.bookDao.getBook(book.bookUrl)?.isNotShelf == false }
+                    scenario.onActivity { it.finish() }
+                    waitUntil("exit after manual add") { scenario.state == Lifecycle.State.DESTROYED }
+                    assertEquals(false, appDb.bookDao.getBook(book.bookUrl)?.isNotShelf)
+                }
+            } finally {
+                preferences.edit().apply {
+                    if (hadPreference) putBoolean(PreferKey.showAddToShelfAlert, previous)
+                    else remove(PreferKey.showAddToShelfAlert)
+                }.commit()
+                BookHelp.delContent(book, chapter)
+                appDb.bookDao.delete(book)
+                appDb.bookSourceDao.delete(source)
+            }
+        }
+    }
+
+    private fun touch(node: AccessibilityNodeInfo, long: Boolean = false) {
+        val bounds = Rect().also(node::getBoundsInScreen)
+        val x = bounds.centerX()
+        val y = bounds.centerY()
+        shell(if (long) "input swipe $x $y $x $y 650" else "input tap $x $y")
+    }
+
+    private fun enterText(hint: String, text: String) {
+        waitUntil(hint) {
+            findNode(instrumentation.uiAutomation.rootInActiveWindow, hint)?.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
+            ) == true
+        }
+    }
+
     private fun waitForLabel(label: String) {
         waitUntil(description = label) {
             findNode(instrumentation.uiAutomation.rootInActiveWindow, label) != null
@@ -245,14 +449,17 @@ class ChapterTransferDeviceTest {
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
             .bufferedReader().use { it.readText() }
 
-    private fun clipboard(scenario: ActivityScenario<TocActivity>): String {
+    private fun <A : Activity> clipboard(
+        scenario: ActivityScenario<A>,
+        matches: (String) -> Boolean = { true },
+    ): String {
         var text: CharSequence? = null
         waitUntil {
             scenario.onActivity {
                 text = it.getSystemService(ClipboardManager::class.java)
                     .primaryClip?.getItemAt(0)?.text
             }
-            text != null
+            text?.toString()?.let(matches) == true
         }
         return text.toString()
     }
@@ -268,15 +475,21 @@ class ChapterTransferDeviceTest {
         }
     }
 
-    private fun findNode(node: AccessibilityNodeInfo?, label: String): AccessibilityNodeInfo? {
+    private fun findNode(
+        node: AccessibilityNodeInfo?,
+        label: String,
+        matches: (AccessibilityNodeInfo) -> Boolean = { true },
+    ): AccessibilityNodeInfo? {
         if (node == null) return null
-        if (node.text?.toString().equals(label, ignoreCase = true) ||
-            node.contentDescription?.toString().equals(label, ignoreCase = true) ||
-            node.viewIdResourceName?.substringAfterLast('/') == label ||
-            (label == "action_menu_save" && node.text?.toString().equals("save", ignoreCase = true))
+        if ((node.text?.toString().equals(label, ignoreCase = true) ||
+                node.contentDescription?.toString().equals(label, ignoreCase = true) ||
+                node.viewIdResourceName?.substringAfterLast('/') == label ||
+                (android.os.Build.VERSION.SDK_INT >= 26 && node.hintText?.toString() == label) ||
+                (label == "action_menu_save" && node.text?.toString().equals("save", ignoreCase = true))) &&
+            matches(node)
         ) return node
         for (index in 0 until node.childCount) {
-            findNode(node.getChild(index), label)?.let { return it }
+            findNode(node.getChild(index), label, matches)?.let { return it }
         }
         return null
     }

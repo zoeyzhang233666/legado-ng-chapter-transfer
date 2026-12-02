@@ -32,4 +32,18 @@
     <string name="chapter_transfer_history_failed">Text copied. Copy history could not be saved.</string>
     <string name="chapter_transfer_clipboard_large">The text is too large for the clipboard. Export it as TXT or Markdown.</string>
     <string name="chapter_transfer_clipboard_failed">The clipboard could not accept this text. You can export it as a file.</string>
+    <string name="chapter_prompt_library">Chapter prompt library</string>
+    <string name="chapter_prompt_none">Do not prepend a prompt</string>
+    <string name="chapter_prompt_manage">Manage prompts</string>
+    <string name="chapter_prompt_add">Add prompt</string>
+    <string name="chapter_prompt_edit">Edit prompt</string>
+    <string name="chapter_prompt_delete">Delete</string>
+    <string name="chapter_prompt_delete_confirm">Delete this prompt?</string>
+    <string name="chapter_prompt_name">Prompt name</string>
+    <string name="chapter_prompt_body">Prompt text</string>
+    <string name="chapter_prompt_save">Save</string>
+    <string name="chapter_prompt_back">Back</string>
+    <string name="chapter_prompt_required">Required</string>
+    <string name="chapter_prompt_long_press">Choose chapter prompt</string>
+    <string name="chapter_transfer_added_to_shelf">Added to bookshelf</string>
 </resources>

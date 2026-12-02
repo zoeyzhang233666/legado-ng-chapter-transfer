@@ -43,6 +43,31 @@ class ReadBottomToolbarTest {
     }
 
     @Test
+    fun oldToolbarPreferencesExposeTheCopyButtonAndItsRealView() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = context.defaultSharedPreferences
+        val order = PreferKey.readBottomToolbarOrder
+        val hidden = PreferKey.readBottomToolbarHidden
+        val oldOrder = preferences.getString(order, null)
+        val oldHidden = preferences.getString(hidden, null)
+        try {
+            preferences.edit().putString(order, "catalog,read_aloud,interface,more")
+                .putString(hidden, "page_turning,content,floating,characters,scroll,ai").commit()
+            val rows = ReadBottomToolbarSettings.visibleRows(
+                ReadBottomToolbarSettings.hiddenTools(context), ReadBottomToolbarSettings.order(context),
+            )
+            assertEquals(ReadBottomTool.COPY_CHAPTER, rows.first().first())
+            val themed = ContextThemeWrapper(context, R.style.AppTheme_Light)
+            val binding = ViewReadMenuBinding.inflate(LayoutInflater.from(themed))
+            binding.applyBottomToolRows(rows)
+            assertSame(binding.llCopyChapter, binding.llBottomActionsPrimary.findViewById<View>(R.id.ll_copy_chapter))
+            assertEquals(View.VISIBLE, binding.llCopyChapter.visibility)
+        } finally {
+            preferences.edit().putString(order, oldOrder).putString(hidden, oldHidden).commit()
+        }
+    }
+
+    @Test
     fun hiddenShortcutsIncludeCharactersAndScrollButExcludeMore() {
         assertEquals(
             listOf(

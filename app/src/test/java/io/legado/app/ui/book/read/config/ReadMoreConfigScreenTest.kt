@@ -31,6 +31,25 @@ class ReadMoreConfigScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
+    fun bottomToolbarSettingsExposeCopyChapter() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val theme = NgThemeResolver.resolve(NgLegacyThemeInput(
+            primaryColor = 0xFFFFF1E8.toInt(), accentColor = 0xFF008577.toInt(),
+            backgroundColor = 0xFFFFF9F5.toInt(), bottomBackground = 0xFFFFF1E8.toInt(),
+            errorColor = 0xFFB3261E.toInt(), isDark = false, isEInk = false,
+        ))
+        composeRule.setContent {
+            NgAppTheme(snapshot = theme, updateSystemBars = false) {
+                ReadBottomToolbarConfigScreen(
+                    tools = ReadBottomTool.entries, hiddenTools = emptySet(),
+                    onMoveTool = { _, _ -> }, onVisibilityChanged = { _, _ -> }, onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText(context.getString(R.string.chapter_transfer_copy_short)).assertExists()
+    }
+
+    @Test
     fun groupedSettingsKeepTheirScopesAndDispatchOriginalActions() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val events = mutableListOf<Pair<String, Any>>()

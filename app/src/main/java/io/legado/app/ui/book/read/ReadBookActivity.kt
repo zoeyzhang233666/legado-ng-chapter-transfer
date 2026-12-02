@@ -87,6 +87,7 @@ import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.about.AppLogDialog
 import io.legado.app.ui.about.NetworkLogDialog
 import io.legado.app.ui.book.transfer.ChapterTransferController
+import io.legado.app.ui.book.transfer.ChapterPromptDialog
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.character.BookCharacterActivity
 import io.legado.app.ui.book.character.BookCharacterDetailActivity
@@ -640,7 +641,9 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     private fun upMenu() {
         val menu = menu ?: return
-        val book = ReadBook.book ?: return
+        val book = ReadBook.book
+        menu.findItem(R.id.menu_add_current_book_to_shelf)?.isVisible = book != null && !ReadBook.inBookshelf
+        if (book == null) return
         val onLine = !book.isLocal
         for (i in 0 until menu.size) {
             val item = menu[i]
@@ -654,7 +657,8 @@ class ReadBookActivity : BaseReadBookActivity(),
 //                    }
 
                     R.id.menu_reverse_content -> item.isVisible = onLine
-                    R.id.menu_copy_chapter_text -> item.isVisible = book.supportsChapterTransfer
+                    R.id.menu_copy_chapter_text, R.id.menu_chapter_prompt_library ->
+                        item.isVisible = book.supportsChapterTransfer
                 }
             }
         }
@@ -686,8 +690,16 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             R.id.menu_download -> showDownloadDialog()
             R.id.menu_add_bookmark -> addBookmark()
+            R.id.menu_add_current_book_to_shelf -> {
+                addCurrentBookToShelf()
+                return true
+            }
             R.id.menu_copy_chapter_text -> {
                 copyCurrentChapter()
+                return true
+            }
+            R.id.menu_chapter_prompt_library -> {
+                showChapterPromptLibrary()
                 return true
             }
             R.id.menu_edit_content -> showDialogFragment(ContentEditDialog())
@@ -2647,9 +2659,10 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
 
-    /**
-     * 朗读按钮
-     */
+    override fun showChapterPromptLibrary() {
+        ChapterPromptDialog(this).show()
+    }
+
     override fun copyCurrentChapter() {
         val book = ReadBook.book?.copy() ?: return
         if (!book.supportsChapterTransfer) return
@@ -2659,6 +2672,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         })
     }
 
+    /** 朗读按钮 */
     override fun onClickReadAloud() {
         if (BaseReadAloudService.isRun) {
             ReadAloudMiniPlayer.attach(this)
@@ -2934,34 +2948,24 @@ class ReadBookActivity : BaseReadBookActivity(),
         )
     }
 
+    private fun addCurrentBookToShelf() {
+        val book = ReadBook.book ?: return
+        if (ReadBook.inBookshelf) return
+        book.removeType(BookType.notShelf)
+        book.save()
+        ReadBook.inBookshelf = true
+        SourceCallBack.callBackBook(SourceCallBack.ADD_BOOK_SHELF, ReadBook.bookSource, book)
+        setResult(RESULT_OK)
+        toastOnUi(R.string.chapter_transfer_added_to_shelf)
+    }
+
     override fun finish() {
-        val book = ReadBook.book ?: return super.finish()
+        if (ReadBook.book == null) return super.finish()
+        callBackBookEnd()
         if (ReadBook.inBookshelf) {
-            callBackBookEnd()
-            return super.finish()
-        }
-        if (!AppConfig.showAddToShelfAlert) {
-            callBackBookEnd()
-            viewModel.removeFromBookshelf { super.finish() }
+            super.finish()
         } else {
-            showReadConfirmDialog(
-                context = this,
-                title = getString(R.string.add_to_bookshelf),
-                message = getString(R.string.check_add_bookshelf, book.name),
-                confirmLabel = getString(R.string.ok),
-                cancelLabel = getString(R.string.no),
-                onConfirm = {
-                    ReadBook.book?.removeType(BookType.notShelf)
-                    ReadBook.book?.save()
-                    SourceCallBack.callBackBook(SourceCallBack.ADD_BOOK_SHELF, ReadBook.bookSource, ReadBook.book)
-                    ReadBook.inBookshelf = true
-                    setResult(RESULT_OK)
-                },
-                onCancel = {
-                    callBackBookEnd()
-                    viewModel.removeFromBookshelf { super.finish() }
-                },
-            )
+            viewModel.removeFromBookshelf { super.finish() }
         }
     }
 

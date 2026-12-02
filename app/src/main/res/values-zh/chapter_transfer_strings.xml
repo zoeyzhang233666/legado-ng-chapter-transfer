@@ -32,4 +32,18 @@
     <string name="chapter_transfer_history_failed">正文已复制，复制记录保存失败。</string>
     <string name="chapter_transfer_clipboard_large">所选正文超过剪贴板容量，可以导出为 TXT 或 Markdown。</string>
     <string name="chapter_transfer_clipboard_failed">无法将这段正文写入剪贴板，可以导出为文件。</string>
+    <string name="chapter_prompt_library">章节提示词库</string>
+    <string name="chapter_prompt_none">不添加提示词</string>
+    <string name="chapter_prompt_manage">管理提示词</string>
+    <string name="chapter_prompt_add">新增提示词</string>
+    <string name="chapter_prompt_edit">编辑提示词</string>
+    <string name="chapter_prompt_delete">删除</string>
+    <string name="chapter_prompt_delete_confirm">确定删除这条提示词？</string>
+    <string name="chapter_prompt_name">提示词名称</string>
+    <string name="chapter_prompt_body">提示词正文</string>
+    <string name="chapter_prompt_save">保存</string>
+    <string name="chapter_prompt_back">返回</string>
+    <string name="chapter_prompt_required">不能为空</string>
+    <string name="chapter_prompt_long_press">选择章节提示词</string>
+    <string name="chapter_transfer_added_to_shelf">已放入书架</string>
 </resources>

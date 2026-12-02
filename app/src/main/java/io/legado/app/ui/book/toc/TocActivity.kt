@@ -40,6 +40,7 @@ import io.legado.app.ui.about.NetworkLogDialog
 import io.legado.app.ui.book.bookmark.BookmarkDialog
 import io.legado.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.legado.app.ui.book.transfer.ChapterTransferController
+import io.legado.app.ui.book.transfer.ChapterPromptDialog
 import io.legado.app.ui.design.theme.NgAppTheme
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.SelectDirectoryContract
@@ -75,6 +76,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
     override val bindNgToolbarMenu: Boolean = false
 
     private val chapterTransfer = ChapterTransferController(this)
+    private val transferOnly get() = intent.getBooleanExtra("chapterTransferMode", false)
     private val waitDialog by lazy { WaitDialog(this) }
     private val exportDir = registerForActivityResult(SelectDirectoryContract()) {
         it.uri?.let { uri ->
@@ -105,12 +107,13 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         chapterTransfer.restore()
-        if (savedInstanceState == null && intent.getBooleanExtra("chapterTransferMode", false)) {
+        if (transferOnly && !selection.active) {
             selection = selection.copy(
                 active = true,
                 selected = intent.getStringExtra("chapterTransferInitialUrl")?.let { setOf(it) }.orEmpty(),
             )
         }
+        uiState = uiState.copy(transferOnly = transferOnly)
         initContent()
         viewModel.bookData.observe(this, ::onBookChanged)
         intent.getStringExtra("bookUrl")?.let(viewModel::initBook)
@@ -354,6 +357,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
             TocMenuAction.ExportMarkdown -> exportDir.launch(
                 SelectDirectoryContract.Request(requestCode = 2),
             )
+            TocMenuAction.CopyPromptLibrary -> ChapterPromptDialog(this).show()
             TocMenuAction.SelectChapters -> {
                 selection = selection.copy(active = true)
                 refreshChapterCounts()
@@ -484,7 +488,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
     }
 
     private fun endChapterSelection() {
-        if (intent.getBooleanExtra("chapterTransferMode", false)) {
+        if (transferOnly) {
             finish()
             return
         }

@@ -373,6 +373,10 @@ class ReadMenu @JvmOverloads constructor(
                         floatingToolExpansion = null
                         callBack.copyCurrentChapter()
                     },
+                    onCopyChapterLongClick = {
+                        floatingToolExpansion = null
+                        callBack.showChapterPromptLibrary()
+                    },
                     onReplace = {
                         floatingToolExpansion = null
                         callBack.openReplaceRule()
@@ -818,6 +822,10 @@ class ReadMenu @JvmOverloads constructor(
             runMenuOut { callBack.showCharacterSettings() }
         }
         llCopyChapter.setOnClickListener { callBack.copyCurrentChapter() }
+        llCopyChapter.setOnLongClickListener {
+            callBack.showChapterPromptLibrary()
+            true
+        }
         llReadAi.setOnClickListener {
             runMenuOut { callBack.showAiFeatureSettings() }
         }
@@ -986,6 +994,7 @@ class ReadMenu @JvmOverloads constructor(
         fun onReadThemeChanged()
         fun onClickReadAloud()
         fun copyCurrentChapter()
+        fun showChapterPromptLibrary() {}
         fun onSidePageAnimSelected(pageAnim: Int)
         fun showLogin()
         fun payAction()

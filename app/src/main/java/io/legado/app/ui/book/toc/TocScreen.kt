@@ -137,6 +137,7 @@ internal data class TocUiState(
     val splitLongChapter: Boolean = false,
     val isLocalTxt: Boolean = false,
     val transfer: TocChapterTransferState = TocChapterTransferState(),
+    val transferOnly: Boolean = false,
 )
 
 internal enum class TocMenuAction(val itemId: Int) {
@@ -158,6 +159,7 @@ internal enum class TocMenuAction(val itemId: Int) {
     ExitChapterSelection(0x7516),
     SelectChapterRange(0x7517),
     CountSelectedChapters(0x7518),
+    CopyPromptLibrary(0x7519),
     ;
 
     companion object {
@@ -196,7 +198,7 @@ internal fun TocScreen(
     val dockSelectionColors = rememberAppearanceDockSelectionColors(presentation)
     val pagerState = rememberPagerState(
         initialPage = state.selectedTab,
-        pageCount = { 2 },
+        pageCount = { if (state.transferOnly) 1 else 2 },
     )
     val chapterListState = rememberLazyListState()
     val bookmarkListState = rememberLazyListState()
@@ -243,24 +245,26 @@ internal fun TocScreen(
                 style = NgGlassDefaults.neutralStyle(),
             ) {
                 state.book?.let { book -> TocBookIdentity(book = book, compact = compact) }
-                NgFloatingTabBar(
-                    items = listOf(
-                        NgFloatingTabSpec(
-                            text = stringResource(R.string.chapter_list),
-                            iconRes = R.drawable.ic_manga_menu_catalog,
+                if (!state.transferOnly) {
+                    NgFloatingTabBar(
+                        items = listOf(
+                            NgFloatingTabSpec(
+                                text = stringResource(R.string.chapter_list),
+                                iconRes = R.drawable.ic_manga_menu_catalog,
+                            ),
+                            NgFloatingTabSpec(
+                                text = stringResource(R.string.bookmark),
+                                iconRes = R.drawable.ic_bookmark,
+                            ),
                         ),
-                        NgFloatingTabSpec(
-                            text = stringResource(R.string.bookmark),
-                            iconRes = R.drawable.ic_bookmark,
-                        ),
-                    ),
-                    selectedIndex = state.selectedTab,
-                    onTabSelected = { onEvent(TocUiEvent.TabChange(it)) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                    variant = NgFloatingTabBarVariant.APPEARANCE_SELECTION,
-                    selectionColors = dockSelectionColors,
-                    semanticRole = Role.Tab,
-                )
+                        selectedIndex = state.selectedTab,
+                        onTabSelected = { onEvent(TocUiEvent.TabChange(it)) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        variant = NgFloatingTabBarVariant.APPEARANCE_SELECTION,
+                        selectionColors = dockSelectionColors,
+                        semanticRole = Role.Tab,
+                    )
+                }
                 if (state.transfer.active) TocSelectionActions(state, onEvent)
                 else TocListSummary(state = state, onEvent = onEvent)
                 HorizontalPager(
@@ -319,7 +323,7 @@ private fun TocTopBar(
         )
     } else {
         NgFloatingTitleToolbar(
-            title = stringResource(R.string.chapter_list),
+            title = stringResource(if (state.transferOnly) R.string.chapter_transfer_select else R.string.chapter_list),
             onBack = { onEvent(TocUiEvent.Back) },
             modifier = Modifier.padding(horizontal = 10.dp),
             trailingContent = {
@@ -552,6 +556,7 @@ private fun TocMoreMenu(
 private fun tocMenuItems(state: TocUiState): List<NgExpandableActionMenuItem> = buildList {
     if (state.transfer.active) {
         val enabled = !state.reversing
+        add(TocMenuAction.CopyPromptLibrary.item(R.string.chapter_prompt_library, R.drawable.ic_copy, enabled = enabled))
         add(TocMenuAction.SelectAllChapters.item(R.string.select_all, R.drawable.ic_select_all, enabled = enabled))
         add(TocMenuAction.InvertChapters.item(R.string.chapter_transfer_invert, R.drawable.ic_select_all, enabled = enabled))
         add(TocMenuAction.SelectChapterRange.item(
@@ -571,6 +576,7 @@ private fun tocMenuItems(state: TocUiState): List<NgExpandableActionMenuItem> = 
         add(TocMenuAction.ExportMarkdown.item(R.string.export_md, R.drawable.ic_code))
     } else {
         if (state.book?.supportsChapterTransfer == true) {
+            add(TocMenuAction.CopyPromptLibrary.item(R.string.chapter_prompt_library, R.drawable.ic_copy))
             add(TocMenuAction.SelectChapters.item(R.string.chapter_transfer_select, R.drawable.ic_select_all, enabled = !state.reversing))
             add(TocMenuAction.ShowUncopied.item(
                 R.string.chapter_transfer_uncopied, R.drawable.ic_bookshelf_manage_filter_settings,
