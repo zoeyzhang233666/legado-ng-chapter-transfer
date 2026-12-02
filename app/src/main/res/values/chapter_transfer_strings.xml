@@ -45,4 +45,5 @@
     <string name="chapter_prompt_back">Back</string>
     <string name="chapter_prompt_required">Required</string>
     <string name="chapter_prompt_long_press">Choose chapter prompt</string>
+    <string name="chapter_transfer_added_to_shelf">Added to bookshelf</string>
 </resources>

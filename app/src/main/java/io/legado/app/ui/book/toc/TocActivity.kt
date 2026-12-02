@@ -76,6 +76,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
     override val bindNgToolbarMenu: Boolean = false
 
     private val chapterTransfer = ChapterTransferController(this)
+    private val transferOnly get() = intent.getBooleanExtra("chapterTransferMode", false)
     private val waitDialog by lazy { WaitDialog(this) }
     private val exportDir = registerForActivityResult(SelectDirectoryContract()) {
         it.uri?.let { uri ->
@@ -106,12 +107,13 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         chapterTransfer.restore()
-        if (savedInstanceState == null && intent.getBooleanExtra("chapterTransferMode", false)) {
+        if (transferOnly && !selection.active) {
             selection = selection.copy(
                 active = true,
                 selected = intent.getStringExtra("chapterTransferInitialUrl")?.let { setOf(it) }.orEmpty(),
             )
         }
+        uiState = uiState.copy(transferOnly = transferOnly)
         initContent()
         viewModel.bookData.observe(this, ::onBookChanged)
         intent.getStringExtra("bookUrl")?.let(viewModel::initBook)
@@ -486,7 +488,7 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
     }
 
     private fun endChapterSelection() {
-        if (intent.getBooleanExtra("chapterTransferMode", false)) {
+        if (transferOnly) {
             finish()
             return
         }

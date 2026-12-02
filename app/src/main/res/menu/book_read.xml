@@ -41,6 +41,12 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/menu_add_current_book_to_shelf"
+        android:icon="@drawable/ic_add"
+        android:title="@string/add_to_bookshelf"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_add_bookmark"
         android:title="@string/bookmark_add"
         app:showAsAction="never" />

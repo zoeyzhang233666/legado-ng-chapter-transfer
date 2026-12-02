@@ -45,4 +45,5 @@
     <string name="chapter_prompt_back">返回</string>
     <string name="chapter_prompt_required">不能为空</string>
     <string name="chapter_prompt_long_press">选择章节提示词</string>
+    <string name="chapter_transfer_added_to_shelf">已放入书架</string>
 </resources>

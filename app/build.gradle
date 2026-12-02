@@ -175,6 +175,8 @@ android {
             returnDefaultValues = true
             all {
                 systemProperty 'robolectric.pixelCopyRenderMode', 'hardware'
+                // Fetch the instrumented Android SDK from the same Maven Central host as Gradle.
+                systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
                 maxHeapSize = '3072m'
             }
         }

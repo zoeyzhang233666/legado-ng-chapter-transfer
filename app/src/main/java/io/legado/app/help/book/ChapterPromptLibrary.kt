@@ -19,10 +19,11 @@ internal class ChapterPromptLibrary(context: Context) {
         }.filter { it.id.isNotBlank() && it.name.isNotBlank() && it.body.isNotBlank() }
     }.getOrDefault(emptyList())
 
-    fun selectedId(): String? = prefs.getString("active", null)
-        ?.takeIf { id -> entries().any { it.id == id } }
+    fun selectedId(): String? = selectedPrompt()?.id
 
-    fun selectedPrompt(): ChapterPrompt? = entries().firstOrNull { it.id == selectedId() }
+    fun selectedPrompt(): ChapterPrompt? = prefs.getString("active", null)?.let { id ->
+        entries().firstOrNull { it.id == id }
+    }
 
     fun select(id: String?) {
         require(id == null || entries().any { it.id == id })

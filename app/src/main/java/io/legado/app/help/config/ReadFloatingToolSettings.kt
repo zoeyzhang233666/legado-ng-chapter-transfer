@@ -18,9 +18,9 @@ internal enum class ReadFloatingTool(
     val enabledByDefault: Boolean = true,
     val iconSizeDp: Int = 22,
 ) {
+    COPY_CHAPTER("copy_chapter", R.drawable.ic_copy, R.string.chapter_transfer_copy_short),
     BRIGHTNESS("brightness", R.drawable.ic_daytime, R.string.brightness),
     SEARCH("search", R.drawable.ic_search, R.string.search_content),
-    COPY_CHAPTER("copy_chapter", R.drawable.ic_copy, R.string.chapter_transfer_copy_short),
     REPLACE("replace", R.drawable.ic_cfg_replace, R.string.replace_rule_title),
     THEME("theme", R.drawable.ic_brightness, R.string.read_floating_side_tool_theme, R.string.dark_theme),
     AI("ai", R.drawable.ic_ai, R.string.ai_actions, iconSizeDp = 18),

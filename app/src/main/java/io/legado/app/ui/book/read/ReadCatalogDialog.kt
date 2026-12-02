@@ -1133,7 +1133,7 @@ private fun ReadCatalogPanel(
                                         loadChapterPage = loadChapterPage,
                                         onChapterCountChanged = { visibleChapterCount = it },
                                         onChapterClick = selectChapter,
-                            onChapterLongClick = onTransferSelection?.let { action -> { chapter -> action(chapter) } },
+                                        onChapterLongClick = onTransferSelection,
                                         compact = true,
                                         volumeChildIndices = volumeChildIndices,
                                     )
@@ -1352,7 +1352,7 @@ private fun ReadCatalogPanel(
                             loadChapterPage = loadChapterPage,
                             onChapterCountChanged = { visibleChapterCount = it },
                             onChapterClick = selectChapter,
-                            onChapterLongClick = onTransferSelection?.let { action -> { chapter -> action(chapter) } },
+                            onChapterLongClick = onTransferSelection,
                             dense = denseList,
                         )
                     } else {
