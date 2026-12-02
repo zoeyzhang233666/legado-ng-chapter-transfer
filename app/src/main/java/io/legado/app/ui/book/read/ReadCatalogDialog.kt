@@ -2080,8 +2080,8 @@ internal fun DenseCatalogChapterRow(
     mutedColor: Color,
     accentColor: Color,
     volumeExpanded: Boolean?,
-    onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
 ) {
     val metadata = catalogChapterMetadata(chapter.tag, chapter.wordCount, cached)
     val wordCount = metadata.wordCount.takeIf { showWordCount && !chapter.isVolume }
@@ -2169,8 +2169,8 @@ private fun CompactCatalogChapterRow(
     contentColor: Color,
     mutedColor: Color,
     volumeExpanded: Boolean?,
-    onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
 ) {
     val activeColor = Color(NgTheme.colors.primary)
     val wordCount = if (showWordCount && !chapter.isVolume) {
