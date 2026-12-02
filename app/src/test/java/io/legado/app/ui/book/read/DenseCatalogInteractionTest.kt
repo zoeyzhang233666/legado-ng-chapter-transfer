@@ -12,6 +12,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.legado.app.R
@@ -95,6 +97,31 @@ class DenseCatalogInteractionTest {
             useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Volume").performClick()
         composeRule.runOnIdle { assertEquals("Volume", clicked) }
+    }
+
+    @Test
+    fun chapterRowLongClickInvokesSelectionWithoutOpeningChapter() {
+        val chapter = BookChapter(title = "Chapter")
+        var clicks = 0
+        var longClicks = 0
+        composeRule.setContent {
+            NgAppTheme(snapshot = snapshot, updateSystemBars = false) {
+                DenseCatalogChapterRow(
+                    chapter, chapter.title, false, true, false, false,
+                    Color.Gray, Color.Green, null,
+                    onLongClick = { longClicks++ },
+                    onClick = { clicks++ },
+                )
+            }
+        }
+        composeRule.onNodeWithText(chapter.title)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        composeRule.runOnIdle {
+            assertEquals(1, longClicks)
+            assertEquals(0, clicks)
+        }
+        composeRule.onNodeWithText(chapter.title).performClick()
+        composeRule.runOnIdle { assertEquals(1, clicks) }
     }
 
     @Test
