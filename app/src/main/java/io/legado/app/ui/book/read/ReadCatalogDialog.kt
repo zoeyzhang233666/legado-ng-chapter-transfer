@@ -2,6 +2,7 @@ package io.legado.app.ui.book.read
 
 import android.app.Dialog
 import android.content.DialogInterface
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -112,12 +113,14 @@ import io.legado.app.data.entities.CatalogOutlineEntry
 import io.legado.app.data.entities.Bookmark
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
+import io.legado.app.help.book.supportsChapterTransfer
 import io.legado.app.help.config.AppConfig
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.bookmark.AllBookmarkFilter
 import io.legado.app.ui.book.bookmark.BookmarkNoteFilter
 import io.legado.app.ui.book.bookmark.buildAllBookmarkCollection
 import io.legado.app.ui.book.toc.TocViewModel
+import io.legado.app.ui.book.toc.TocActivity
 import io.legado.app.ui.design.components.compose.LocalNgPaneBounds
 import io.legado.app.ui.design.components.compose.NgBottomDrawerSurface
 import io.legado.app.ui.design.components.compose.NgDrawerContentCardStyle
@@ -334,6 +337,19 @@ internal abstract class CatalogDrawerDialog : BottomSheetDialogFragment() {
                         )
                     },
                     onChapterClick = { if (!loading && tocViewModel?.isReversing != true) onChapterSelected(it) },
+                    onTransferSelection = if (this@CatalogDrawerDialog is ReadCatalogDialog && book.supportsChapterTransfer) {
+                        { chapter ->
+                            if (!loading && tocViewModel?.isReversing != true) {
+                                val current = catalogBook() ?: book
+                                startActivity(Intent(requireContext(), TocActivity::class.java).apply {
+                                    putExtra("bookUrl", current.bookUrl)
+                                    putExtra("chapterTransferMode", true)
+                                    chapter?.let { putExtra("chapterTransferInitialUrl", it.url) }
+                                })
+                                dismissAllowingStateLoss()
+                            }
+                        }
+                    } else null,
                     onCacheClick = {
                         cacheRunning = onCacheAction(book, cacheRunning)
                     },
@@ -699,6 +715,7 @@ private fun ReadCatalogPanel(
     loadChapterPosition: suspend (Boolean, Int) -> Int,
     loadChapterPage: suspend (String, Boolean, Int, Int) -> List<CatalogChapter>,
     onChapterClick: (BookChapter) -> Unit,
+    onTransferSelection: ((BookChapter?) -> Unit)? = null,
     onCacheClick: () -> Unit,
     onBookmarkClick: (Bookmark) -> Unit,
     onBookmarkDelete: (Bookmark) -> Unit,
@@ -952,6 +969,11 @@ private fun ReadCatalogPanel(
         }
     }
     val catalogHeaderAction: @Composable () -> Unit = {
+        if (selectedTab == CatalogTab.Chapters && onTransferSelection != null && chapterActionsEnabled) {
+            IconButton(onClick = { onTransferSelection(null) }) {
+                Icon(painterResource(R.drawable.ic_select_all), stringResource(R.string.chapter_transfer_select), tint = accentColor)
+            }
+        }
         if (onReverseToc != null && selectedTab == CatalogTab.Chapters) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CatalogRefreshButton(refreshing, contentColor, refreshCatalog, enabled = chapterActionsEnabled)
@@ -1111,6 +1133,7 @@ private fun ReadCatalogPanel(
                                         loadChapterPage = loadChapterPage,
                                         onChapterCountChanged = { visibleChapterCount = it },
                                         onChapterClick = selectChapter,
+                            onChapterLongClick = onTransferSelection?.let { action -> { chapter -> action(chapter) } },
                                         compact = true,
                                         volumeChildIndices = volumeChildIndices,
                                     )
@@ -1329,6 +1352,7 @@ private fun ReadCatalogPanel(
                             loadChapterPage = loadChapterPage,
                             onChapterCountChanged = { visibleChapterCount = it },
                             onChapterClick = selectChapter,
+                            onChapterLongClick = onTransferSelection?.let { action -> { chapter -> action(chapter) } },
                             dense = denseList,
                         )
                     } else {
@@ -1739,6 +1763,7 @@ private fun CatalogChapterList(
     loadChapterPage: suspend (String, Boolean, Int, Int) -> List<CatalogChapter>,
     onChapterCountChanged: (Int) -> Unit,
     onChapterClick: (BookChapter) -> Unit,
+    onChapterLongClick: ((BookChapter) -> Unit)? = null,
     compact: Boolean = false,
     dense: Boolean = false,
     volumeChildIndices: Set<Int> = emptySet(),
@@ -1881,6 +1906,9 @@ private fun CatalogChapterList(
                         if (showUncachedWordCount && item.chapter.isVolume) onVolumeClick(item.chapter)
                         else onChapterClick(item.chapter)
                     }
+                    val longClick: (() -> Unit)? = if (!item.chapter.isVolume && onChapterLongClick != null) {
+                        { onChapterLongClick(item.chapter) }
+                    } else null
                     if (dense) DenseCatalogChapterRow(
                         chapter = item.chapter,
                         displayTitle = item.displayTitle,
@@ -1892,6 +1920,7 @@ private fun CatalogChapterList(
                         accentColor = accentColor,
                         volumeExpanded = volumeExpanded,
                         onClick = click,
+                        onLongClick = longClick,
                     ) else if (compact) CompactCatalogChapterRow(
                         chapter = item.chapter,
                         displayTitle = item.displayTitle,
@@ -1904,6 +1933,7 @@ private fun CatalogChapterList(
                         mutedColor = mutedColor,
                         volumeExpanded = volumeExpanded,
                         onClick = click,
+                        onLongClick = longClick,
                     ) else NgCatalogChapterRow(
                         chapter = item.chapter,
                         displayTitle = item.displayTitle,
@@ -1915,6 +1945,7 @@ private fun CatalogChapterList(
                         mutedColor = mutedColor,
                         volumeExpanded = volumeExpanded,
                         onClick = click,
+                        onLongClick = longClick,
                     )
                 }
             }
@@ -2038,6 +2069,7 @@ internal fun NgCatalogChapterRow(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 internal fun DenseCatalogChapterRow(
     chapter: BookChapter,
     displayTitle: String,
@@ -2048,6 +2080,7 @@ internal fun DenseCatalogChapterRow(
     mutedColor: Color,
     accentColor: Color,
     volumeExpanded: Boolean?,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val metadata = catalogChapterMetadata(chapter.tag, chapter.wordCount, cached)
@@ -2055,7 +2088,8 @@ internal fun DenseCatalogChapterRow(
     val chapterTag = if (chapter.isVolume) chapter.tag?.takeIf(String::isNotBlank) else metadata.description
     Column(
         modifier = Modifier.fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                else Modifier.clickable(onClick = onClick))
             .semantics { selected = current },
     ) {
         Column(
@@ -2123,6 +2157,7 @@ private fun DenseCatalogPlaceholder(mutedColor: Color) {
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun CompactCatalogChapterRow(
     chapter: BookChapter,
     displayTitle: String,
@@ -2134,6 +2169,7 @@ private fun CompactCatalogChapterRow(
     contentColor: Color,
     mutedColor: Color,
     volumeExpanded: Boolean?,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val activeColor = Color(NgTheme.colors.primary)
@@ -2145,7 +2181,8 @@ private fun CompactCatalogChapterRow(
             .drawBehind {
                 if (current) drawRect(activeColor, size = Size(3.dp.toPx(), size.height))
             }
-            .clickable(onClick = onClick)
+            .then(if (onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                else Modifier.clickable(onClick = onClick))
             .semantics { selected = current }
             .padding(start = if (isVolumeChild) 26.dp else 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

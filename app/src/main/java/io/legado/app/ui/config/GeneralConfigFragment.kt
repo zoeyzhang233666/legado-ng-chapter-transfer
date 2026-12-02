@@ -121,7 +121,7 @@ class GeneralConfigFragment : BaseFragment(R.layout.fragment_general_config) {
         screenState = GeneralConfigScreenState(
             language = getPrefString(PreferKey.language, "auto") ?: "auto",
             replaceEnableDefault = getPrefBoolean(PreferKey.replaceEnableDefault, true),
-            showAddToShelfAlert = getPrefBoolean(PreferKey.showAddToShelfAlert, true),
+            showAddToShelfAlert = getPrefBoolean(PreferKey.showAddToShelfAlert, false),
             updateToVariant = getPrefString(
                 PreferKey.updateToVariant,
                 "default_version",

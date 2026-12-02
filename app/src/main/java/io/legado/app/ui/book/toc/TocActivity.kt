@@ -105,6 +105,12 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         chapterTransfer.restore()
+        if (savedInstanceState == null && intent.getBooleanExtra("chapterTransferMode", false)) {
+            selection = selection.copy(
+                active = true,
+                selected = intent.getStringExtra("chapterTransferInitialUrl")?.let { setOf(it) }.orEmpty(),
+            )
+        }
         initContent()
         viewModel.bookData.observe(this, ::onBookChanged)
         intent.getStringExtra("bookUrl")?.let(viewModel::initBook)
@@ -478,6 +484,10 @@ class TocActivity : VMBaseActivity<ComposeActivityBinding, TocViewModel>(
     }
 
     private fun endChapterSelection() {
+        if (intent.getBooleanExtra("chapterTransferMode", false)) {
+            finish()
+            return
+        }
         if (!selection.active) return
         selection = selection.copy(active = false)
         setChapterSelection(emptySet())

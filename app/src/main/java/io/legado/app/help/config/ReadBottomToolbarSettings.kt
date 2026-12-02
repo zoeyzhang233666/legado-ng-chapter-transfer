@@ -16,6 +16,7 @@ internal enum class ReadBottomTool(
     @DrawableRes val iconRes: Int,
 ) {
     CATALOG("catalog", R.string.chapter_list, R.drawable.ic_manga_menu_catalog),
+    COPY_CHAPTER("copy_chapter", R.string.chapter_transfer_copy_short, R.drawable.ic_copy),
     READ_ALOUD("read_aloud", R.string.read_aloud, R.drawable.ic_read_menu_aloud),
     INTERFACE("interface", R.string.interface_setting, R.drawable.ic_read_menu_interface),
     MORE("more", R.string.more, R.drawable.ic_manga_menu_settings),
@@ -32,7 +33,7 @@ internal object ReadBottomToolbarSettings {
     private const val TOOLS_PER_ROW = 4
     const val capacity = 8
     val configurableTools = ReadBottomTool.entries.filterNot { it == ReadBottomTool.MORE }
-    private val defaultHiddenTools = ReadBottomTool.entries.drop(TOOLS_PER_ROW).toSet()
+    private val defaultHiddenTools = ReadBottomTool.entries.drop(TOOLS_PER_ROW + 1).toSet()
 
     fun hiddenTools(context: Context): Set<ReadBottomTool> {
         val saved = context.getPrefString(PreferKey.readBottomToolbarHidden) ?: return defaultHiddenTools
@@ -52,7 +53,10 @@ internal object ReadBottomToolbarSettings {
     fun order(context: Context): List<ReadBottomTool> {
         val saved = context.getPrefString(PreferKey.readBottomToolbarOrder).orEmpty().split(',')
             .mapNotNull { key -> ReadBottomTool.entries.find { it.key == key } }
-        return (saved + ReadBottomTool.entries).distinct()
+        val migrated = if (saved.isNotEmpty() && ReadBottomTool.COPY_CHAPTER !in saved) {
+            listOf(ReadBottomTool.COPY_CHAPTER) + saved
+        } else saved
+        return (migrated + ReadBottomTool.entries).distinct()
     }
 
     fun saveOrder(context: Context, tools: List<ReadBottomTool>) {

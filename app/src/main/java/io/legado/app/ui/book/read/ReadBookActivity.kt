@@ -687,11 +687,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             R.id.menu_download -> showDownloadDialog()
             R.id.menu_add_bookmark -> addBookmark()
             R.id.menu_copy_chapter_text -> {
-                val book = ReadBook.book?.copy() ?: return true
-                val index = ReadBook.durChapterIndex
-                chapterTransfer.copy(book, chapters = {
-                    listOfNotNull(appDb.bookChapterDao.getChapter(book.bookUrl, index))
-                })
+                copyCurrentChapter()
                 return true
             }
             R.id.menu_edit_content -> showDialogFragment(ContentEditDialog())
@@ -2654,6 +2650,15 @@ class ReadBookActivity : BaseReadBookActivity(),
     /**
      * 朗读按钮
      */
+    override fun copyCurrentChapter() {
+        val book = ReadBook.book?.copy() ?: return
+        if (!book.supportsChapterTransfer) return
+        val index = ReadBook.durChapterIndex
+        chapterTransfer.copy(book, chapters = {
+            listOfNotNull(appDb.bookChapterDao.getChapter(book.bookUrl, index))
+        })
+    }
+
     override fun onClickReadAloud() {
         if (BaseReadAloudService.isRun) {
             ReadAloudMiniPlayer.attach(this)

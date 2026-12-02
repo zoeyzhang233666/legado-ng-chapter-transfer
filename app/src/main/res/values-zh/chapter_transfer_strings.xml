@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="chapter_transfer_copy_short">复制本章</string>
     <string name="chapter_transfer_copy">复制本章全文</string>
     <string name="chapter_transfer_copy_selected">复制所选章节</string>
     <string name="chapter_transfer_export">导出章节</string>

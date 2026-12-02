@@ -214,6 +214,10 @@ class MoreConfigDialog : ReadSettingsDialogFragment() {
                 catalog.arguments = bundleOf(ReadCatalogDialog.ARG_FROM_MORE to true)
                 showNestedDrawer(catalog, "readCatalog")
             }
+            ReadBottomTool.COPY_CHAPTER -> {
+                dismissAllowingStateLoss()
+                host.copyCurrentChapter()
+            }
             ReadBottomTool.READ_ALOUD -> {
                 dismissAllowingStateLoss()
                 host.onClickReadAloud()

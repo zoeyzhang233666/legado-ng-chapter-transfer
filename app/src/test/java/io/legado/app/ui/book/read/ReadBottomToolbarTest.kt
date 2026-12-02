@@ -28,12 +28,12 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi", application = InterfaceFontTestApplication::class)
 class ReadBottomToolbarTest {
-    private val aiHidden = setOf(ReadBottomTool.AI)
+    private val aiHidden = setOf(ReadBottomTool.AI, ReadBottomTool.COPY_CHAPTER)
 
     @Test
-    fun defaultsShowOnlyTheFirstRowAndKeepMoreReachable() {
+    fun defaultsShowCopyAndKeepMoreReachable() {
         assertEquals(
-            listOf(listOf(ReadBottomTool.CATALOG, ReadBottomTool.READ_ALOUD, ReadBottomTool.INTERFACE, ReadBottomTool.MORE)),
+            listOf(listOf(ReadBottomTool.CATALOG, ReadBottomTool.COPY_CHAPTER, ReadBottomTool.READ_ALOUD, ReadBottomTool.INTERFACE), listOf(ReadBottomTool.MORE)),
             ReadBottomToolbarSettings.visibleRows(),
         )
         assertEquals(
@@ -47,6 +47,7 @@ class ReadBottomToolbarTest {
         assertEquals(
             listOf(
                 ReadBottomTool.CATALOG,
+                ReadBottomTool.COPY_CHAPTER,
                 ReadBottomTool.READ_ALOUD,
                 ReadBottomTool.INTERFACE,
                 ReadBottomTool.PAGE_TURNING,
@@ -65,13 +66,13 @@ class ReadBottomToolbarTest {
         val scrollShown = ReadBottomToolbarSettings.updateVisibility(
             aiHidden, ReadBottomTool.SCROLL, visible = true,
         )
-        assertEquals(listOf(ReadBottomTool.CHARACTERS, ReadBottomTool.AI), ReadBottomToolbarSettings.shortcuts(scrollShown))
+        assertEquals(listOf(ReadBottomTool.COPY_CHAPTER, ReadBottomTool.CHARACTERS, ReadBottomTool.AI), ReadBottomToolbarSettings.shortcuts(scrollShown))
         assertEquals(ReadBottomTool.SCROLL, ReadBottomToolbarSettings.visibleRows(scrollShown).last().last())
 
         val charactersShown = ReadBottomToolbarSettings.updateVisibility(
             scrollShown, ReadBottomTool.CHARACTERS, visible = true,
         )
-        assertEquals(listOf(ReadBottomTool.SCROLL, ReadBottomTool.AI), ReadBottomToolbarSettings.shortcuts(charactersShown))
+        assertEquals(listOf(ReadBottomTool.COPY_CHAPTER, ReadBottomTool.SCROLL, ReadBottomTool.AI), ReadBottomToolbarSettings.shortcuts(charactersShown))
         assertEquals(ReadBottomTool.CHARACTERS, ReadBottomToolbarSettings.visibleRows(charactersShown).last().last())
     }
 
@@ -116,7 +117,7 @@ class ReadBottomToolbarTest {
             val savedOrder = ReadBottomToolbarSettings.order(context)
             assertEquals(customOrder, savedOrder)
 
-            val hidden = setOf(ReadBottomTool.MORE, ReadBottomTool.CATALOG, ReadBottomTool.SCROLL, ReadBottomTool.AI)
+            val hidden = setOf(ReadBottomTool.MORE, ReadBottomTool.CATALOG, ReadBottomTool.SCROLL, ReadBottomTool.AI, ReadBottomTool.COPY_CHAPTER)
             assertEquals(
                 listOf(
                     listOf(ReadBottomTool.FLOATING, ReadBottomTool.MORE, ReadBottomTool.READ_ALOUD, ReadBottomTool.INTERFACE),
@@ -136,6 +137,7 @@ class ReadBottomToolbarTest {
         )
         val binding = ViewReadMenuBinding.inflate(LayoutInflater.from(context))
         val hidden = setOf(
+            ReadBottomTool.COPY_CHAPTER,
             ReadBottomTool.READ_ALOUD,
             ReadBottomTool.INTERFACE,
             ReadBottomTool.SCROLL,
@@ -181,7 +183,7 @@ class ReadBottomToolbarTest {
         val optionalTools = listOf(ReadBottomTool.PAGE_TURNING, ReadBottomTool.CHARACTERS, ReadBottomTool.CONTENT)
 
         for (secondRowSize in 1..4) {
-            val hidden = optionalTools.take(4 - secondRowSize).toSet() + ReadBottomTool.SCROLL + ReadBottomTool.AI
+            val hidden = optionalTools.take(4 - secondRowSize).toSet() + ReadBottomTool.SCROLL + ReadBottomTool.AI + ReadBottomTool.COPY_CHAPTER
             binding.applyBottomToolRows(ReadBottomToolbarSettings.visibleRows(hidden))
 
             listOf(firstRow, secondRow).forEach { row ->
@@ -243,7 +245,7 @@ class ReadBottomToolbarTest {
 
     @Test
     fun enablingAiInAFullToolbarUsesTheChosenSlot() {
-        val hidden = setOf(ReadBottomTool.AI, ReadBottomTool.SCROLL)
+        val hidden = setOf(ReadBottomTool.AI, ReadBottomTool.SCROLL, ReadBottomTool.COPY_CHAPTER)
         assertEquals(true, ReadBottomToolbarSettings.needsReplacement(hidden, ReadBottomTool.AI))
         val (updated, order) = ReadBottomToolbarSettings.replace(
             hidden, ReadBottomTool.entries, ReadBottomTool.CHARACTERS, ReadBottomTool.AI,
