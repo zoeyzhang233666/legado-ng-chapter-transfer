@@ -129,7 +129,7 @@ jobs:
         run: ./gradlew :app:assembleAppDebug :app:assembleAppDebugAndroidTest
       - uses: actions/upload-artifact@v7
         with:
-          name: legado.ng.chapter-transfer-v0.2.0-debug-${{ github.sha }}
+          name: legado.ng.chapter-transfer-v0.2.1-debug-${{ github.sha }}
           path: app/build/outputs/apk/app/debug/*.apk
           if-no-files-found: error
 

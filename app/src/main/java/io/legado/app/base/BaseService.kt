@@ -1,7 +1,6 @@
 package io.legado.app.base
 
 import android.content.Intent
-import android.os.Build
 import android.os.IBinder
 import androidx.annotation.CallSuper
 import androidx.lifecycle.LifecycleService
@@ -18,8 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlin.coroutines.CoroutineContext
-import android.provider.Settings
-import androidx.annotation.RequiresApi
 
 abstract class BaseService : LifecycleService() {
 
@@ -39,7 +36,7 @@ abstract class BaseService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         LifecycleHelp.onServiceCreate(this)
-        checkPermission()
+        checkNotificationPermission()
     }
 
     @CallSuper
@@ -86,10 +83,7 @@ abstract class BaseService : LifecycleService() {
 
     }
 
-    /**
-     * 检测通知权限和后台权限
-     */
-    private fun checkPermission() {
+    private fun checkNotificationPermission() {
         PermissionsCompat.Builder()
             .addPermissions(Permissions.POST_NOTIFICATIONS)
             .rationale(R.string.notification_permission_rationale)
@@ -99,13 +93,8 @@ abstract class BaseService : LifecycleService() {
                 }
             }
             .request()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PermissionsCompat.Builder()
-                .addPermissions(Permissions.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                .rationale(R.string.ignore_battery_permission_rationale)
-                .request()
-        }
     }
+
     /**
      * 检测悬浮窗权限
      */
